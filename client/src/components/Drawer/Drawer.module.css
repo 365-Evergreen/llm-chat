@@ -81,21 +81,19 @@
 	background: #efeff1;
 }
 
-.navItem .expanded{
-	flex: 1;
+.navItem{
 	display: flex;
-	flex-direction: row;
-	align-items: start;
-	justify-content: start;
-	gap: 6px;
-	padding: 7px 8px;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	padding: 9px 12px;
 	border: none;
-	border-radius: 9999px;
-	background: transparent;
-	color: #18181b;
+	border-radius: 10px;
+	background: #ececee;
+	color: #3b3b3b;
 	font: inherit;
 	font-size: 13px;
-	white-space: nowrap;
+	font-weight: 600;
 	cursor: pointer;
 }
 

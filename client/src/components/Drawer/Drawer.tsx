@@ -1,4 +1,5 @@
-import {brain as BrainIcon, chat as ChatIcon, files as DocsIcon, layout as PanelIcon, plus as PlusIcon, library as Library } from "../../icons";
+
+import {settings as Settings, brain as BrainIcon, chat as ChatIcon, files as DocsIcon, layout as PanelIcon, plus as PlusIcon, library as Library } from "../../icons";
 import type { ChatSession } from "../../types";
 import styles from "./Drawer.module.css";
 
@@ -92,8 +93,8 @@ export function Drawer({
 			<div className={styles.drawerFoot}>
 				<span className={styles.avatar} aria-hidden="true">P</span>
 				<div className={styles.footId}>
-					<strong>Paulibaby</strong>
-					<span>Knowledge workspace</span>
+					<p>Paulibaby</p><Settings />
+				
 				</div>
 			</div>
 		</aside>
