@@ -2,7 +2,7 @@ import { Think, type StreamCallback, type TurnConfig, type TurnContext } from "@
 import { tool, type ModelMessage, type UIMessage } from "ai";
 import { z } from "zod";
 import { formatKnowledgeContext, retrieveKnowledge } from "./knowledge";
-import { DEFAULT_STARTER_REPO, projectFolderUrl, projectIdFromName } from "./projects";
+import { STARTER_SOURCE_PREFIX, projectFolderUrl, projectIdFromName } from "./projects";
 import type { ChatMessage, Env } from "./types";
 
 const MODEL_ID = "@cf/deepseek-ai/deepseek-v4.1-flash-1214";
@@ -10,7 +10,7 @@ const SYSTEM_PROMPT = `You are a helpful, friendly assistant. Provide concise an
 
 When the user asks to create a new project from a starter:
 1. If they have not provided a project name, ask for the project name and do not call any tools yet.
-2. Once they provide a name, call scaffold_project with that exact name. Use cloudflare/templates as the starter repository unless they chose another one.
+2. Once they provide a name, call scaffold_project with that exact name. The starter files are in the R2 prefix repos/react-starter.
 3. After the tool returns, say that scaffolding has started and provide the project folder URL exactly as returned. Do not claim the project is complete until the workflow finishes.`;
 
 interface LegacyChatMessage {
@@ -82,21 +82,20 @@ export class ChatAgent extends Think<Env> {
 				},
 			}),
 			scaffold_project: tool({
-				description: "Start creating a React project from a starter repository. Only call this after the user has explicitly provided the project name.",
+				description: "Start creating a React project from the R2 starter prefix. Only call this after the user has explicitly provided the project name.",
 				inputSchema: z.object({
 					projectName: z.string().trim().min(1).max(100).describe("The project name supplied by the user"),
-					repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/).optional().describe("Starter repository in owner/name form"),
-					ref: z.string().min(1).max(200).optional().describe("Starter branch, tag, or commit"),
 				}),
-				execute: async ({ projectName, repo = DEFAULT_STARTER_REPO, ref }) => {
+				execute: async ({ projectName }) => {
 					const projectId = projectIdFromName(projectName);
 					const instance = await this.env.SCAFFOLD_REACT_PROJECT_WORKFLOW.create({
 						id: `scaffold-${projectId}`,
-						params: { projectId, repo, ref: ref ?? "main" },
+						params: { projectId, sourcePrefix: STARTER_SOURCE_PREFIX },
 					});
 					return {
 						status: "started",
 						projectId,
+						sourcePrefix: STARTER_SOURCE_PREFIX,
 						instanceId: instance.id,
 						url: projectFolderUrl(projectId),
 					};

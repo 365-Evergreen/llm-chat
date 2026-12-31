@@ -1,27 +1,27 @@
 import { AIChatAgent } from "@cloudflare/ai-chat";
 import { callable } from "agents";
+import { isValidProjectId, projectFolderUrl, STARTER_SOURCE_PREFIX } from "../../../../src/projects";
 
 interface Env {
   SCAFFOLD_REACT_PROJECT_WORKFLOW: {
     create(options: {
       id: string;
-      params: { projectId: string; repo: string; ref: string };
+      params: { projectId: string; sourcePrefix: string };
     }): Promise<{ id: string }>;
   };
 }
 
 export class ChatAgent extends AIChatAgent<Env> {
   env: any;
-  @callable({ description: "Scaffold a new project from a starter repo into R2" })
-  async scaffoldProject(input: { projectId: string; repo: string; ref?: string }) {
+  @callable({ description: "Scaffold a new project from the R2 starter prefix into R2" })
+  async scaffoldProject(input: { projectId: string }) {
     // validate: arguments from the browser are untrusted
-    if (!/^[a-z0-9][a-z0-9-]{1,40}$/.test(input.projectId)) throw new Error("Invalid projectId");
-    if (!/^[\w.-]+\/[\w.-]+$/.test(input.repo)) throw new Error("Invalid repo");
+    if (!isValidProjectId(input.projectId)) throw new Error("Invalid projectId");
 
     const instance = await this.env.SCAFFOLD_REACT_PROJECT_WORKFLOW.create({
-      id: input.projectId, // idempotent
-      params: { projectId: input.projectId, repo: input.repo, ref: input.ref ?? "main" },
+      id: `scaffold-${input.projectId}`,
+      params: { projectId: input.projectId, sourcePrefix: STARTER_SOURCE_PREFIX },
     });
-    return { instanceId: instance.id };
+    return { instanceId: instance.id, url: projectFolderUrl(input.projectId) };
   }
 }

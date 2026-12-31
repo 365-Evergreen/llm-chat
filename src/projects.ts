@@ -1,4 +1,4 @@
-export const DEFAULT_STARTER_REPO = "cloudflare/templates";
+export const STARTER_SOURCE_PREFIX = "repos/react-starter";
 
 export function isValidProjectId(value: string): boolean {
 	return /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(value);

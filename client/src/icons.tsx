@@ -1,8 +1,9 @@
-import {Plus, Speech, FileText, Search, Settings, Layout, Trash2, Send, StopCircle, Shield, File, Copy, X, ArrowLeft, ExternalLink, Code} from "lucide-react";
+import {Plus, Check, Speech, FileText, Search, Settings, Layout, Trash2, Send, StopCircle, Shield, File, Copy, X, ArrowLeft, ExternalLink, Code} from "lucide-react";
 
 
 
 export const plus = Plus;
+export const check = Check;
 export const chat = Speech;
 export const files = FileText;
 export const search = Search;

@@ -2,7 +2,7 @@ import { chat as ChatIcon, files as DocsIcon, layout as PanelIcon, plus as PlusI
 import type { ChatSession } from "../../types";
 import styles from "./Drawer.module.css";
 
-export type View = "chat" | "knowledge";
+export type View = "chat" | "tasks" | "knowledge";
 
 interface DrawerProps {
 	open: boolean;
@@ -63,6 +63,7 @@ export function Drawer({
 				</button>
 				<nav className={styles.drawerNav} aria-label="Views">
 					{navButton("chat", view, "Chats", <ChatIcon />, onNavigate)}
+					{navButton("tasks", view, "Tasks", <DocsIcon />, onNavigate)}
 					{navButton("knowledge", view, "Knowledge", <DocsIcon />, onNavigate)}
 				</nav>
 				<div className={styles.drawerSection}>
