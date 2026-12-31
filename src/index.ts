@@ -6,9 +6,8 @@
  *
  * @license MIT
  */
-import { Env, ChatMessage } from "./types";
+import { Env } from "./types";
 import {
-	formatKnowledgeContext,
 	indexSourceFile,
 	listSourceFiles,
 	retrieveKnowledge,
@@ -22,14 +21,6 @@ import {
 } from "./sources";
 
 export { ChatAgent } from "./chat-agent";
-
-// Model ID for Workers AI model
-// https://developers.cloudflare.com/workers-ai/models/
-const MODEL_ID = "@cf/deepseek-ai/deepseek-v4.1-flash-1214";
-
-// Default system prompt
-const SYSTEM_PROMPT =
-	"You are a helpful, friendly assistant. Provide concise and accurate responses.";
 
 export default {
 	/**
@@ -132,87 +123,20 @@ export default {
 	},
 } satisfies ExportedHandler<Env>;
 
-// ── Chat (Workers AI) ───────────────────────────────────────────────────────
+// ── Chat (Think) ────────────────────────────────────────────────────────────
 
 async function handleChatRequest(
 	request: Request,
 	env: Env,
 ): Promise<Response> {
 	try {
-		const body = (await request.json()) as {
-			chatId?: unknown;
-			message?: unknown;
-			messages?: unknown;
-		};
+		const body = (await request.clone().json()) as { chatId?: unknown };
 		const chatId = typeof body.chatId === "string" && body.chatId ? body.chatId : "default";
 		if (!/^[a-zA-Z0-9_-]{1,64}$/.test(chatId)) {
 			return jsonError("Invalid chatId", 400);
 		}
-		const agent = env.ChatAgent.getByName(chatId);
-		let history: ChatMessage[];
-
-		if (typeof body.message === "string" && body.message.trim()) {
-			await agent.appendMessage({ role: "user", content: body.message.trim() });
-			history = await agent.getMessages();
-		} else {
-			const messages = parseMessages(body.messages);
-			if (messages.length === 0) {
-				return jsonError("message or messages are required", 400);
-			}
-			await agent.replaceMessages(messages);
-			history = await agent.getMessages();
-		}
-
-		if (!history.some((message) => message.role === "user")) {
-			return jsonError("A user message is required", 400);
-		}
 		await touchSession(chatId, env);
-		let knowledgeContext = "";
-		const latestUserMessage = [...history].reverse().find((message) => message.role === "user");
-		if (latestUserMessage) {
-			try {
-				knowledgeContext = formatKnowledgeContext(
-					await retrieveKnowledge(env, latestUserMessage.content),
-				);
-			} catch (error) {
-				console.error("Error retrieving source knowledge:", error);
-			}
-		}
-		const messages: ChatMessage[] = [
-			{ role: "system", content: SYSTEM_PROMPT + knowledgeContext },
-			...history.map(({ role, content }) => ({ role, content })),
-		];
-		const inputs = {
-			messages,
-			max_tokens: 1024,
-			stream: true,
-		} satisfies AiTextGenerationInput & { stream: true };
-
-		const stream = (await env.AI.run<typeof MODEL_ID>(MODEL_ID, inputs)) as unknown as ReadableStream<Uint8Array>;
-		const decoder = new TextDecoder();
-		let raw = "";
-		const persistentStream = stream.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-			transform(chunk, controller) {
-				raw += decoder.decode(chunk, { stream: true });
-				controller.enqueue(chunk);
-			},
-			async flush() {
-				raw += decoder.decode();
-				const content = extractAssistantText(raw);
-				if (content) {
-					await agent.appendMessage({ role: "assistant", content });
-					await touchSession(chatId, env);
-				}
-			},
-		}));
-
-		return new Response(persistentStream, {
-			headers: {
-				"content-type": "text/event-stream; charset=utf-8",
-				"cache-control": "no-cache",
-				connection: "keep-alive",
-			},
-		});
+		return await env.ChatAgent.getByName(chatId).fetch(request);
 	} catch (error) {
 		console.error("Error processing chat request:", error);
 		return jsonError("Failed to process request", 500);
@@ -258,7 +182,7 @@ async function handleListMessages(
 	env: Env,
 ): Promise<Response> {
 	try {
-		const messages = await env.ChatAgent.getByName(sessionId).getMessages();
+		const messages = await env.ChatAgent.getByName(sessionId).getChatMessages();
 		return Response.json(messages);
 	} catch (error) {
 		console.error("Error listing messages:", error);
@@ -281,7 +205,7 @@ async function handleAddMessage(
 			return jsonError("Valid role and content are required", 400);
 		}
 
-		const message = await env.ChatAgent.getByName(sessionId).appendMessage({ role, content });
+		const message = await env.ChatAgent.getByName(sessionId).appendChatMessage({ role, content });
 		await touchSession(sessionId, env);
 		return Response.json(message, { status: 201 });
 	} catch (error) {
@@ -475,47 +399,8 @@ function jsonError(message: string, status: number): Response {
 	return Response.json({ error: message }, { status });
 }
 
-function parseMessages(value: unknown): ChatMessage[] {
-	if (!Array.isArray(value)) return [];
-	return value.flatMap((item): ChatMessage[] => {
-		if (!item || typeof item !== "object") return [];
-		const { role, content } = item as Partial<ChatMessage>;
-		if (
-			(role !== "user" && role !== "assistant" && role !== "system") ||
-			typeof content !== "string" ||
-			!content.trim()
-		) {
-			return [];
-		}
-		return [{ role, content }];
-	});
-}
-
 async function touchSession(chatId: string, env: Env): Promise<void> {
 	await env.D1.prepare("UPDATE chat_sessions SET updated_at = ? WHERE id = ?")
 		.bind(new Date().toISOString(), chatId)
 		.run();
-}
-
-function extractAssistantText(raw: string): string {
-	let text = "";
-	for (const event of raw.replace(/\r/g, "").split("\n\n")) {
-		const data = event
-			.split("\n")
-			.filter((line) => line.startsWith("data:"))
-			.map((line) => line.slice(5).trimStart())
-			.join("\n");
-		if (!data || data === "[DONE]") continue;
-		try {
-			const json = JSON.parse(data) as {
-				response?: unknown;
-				choices?: Array<{ delta?: { content?: unknown } }>;
-			};
-			const chunk = json.response ?? json.choices?.[0]?.delta?.content;
-			if (typeof chunk === "string") text += chunk;
-		} catch {
-			// Ignore incomplete or malformed SSE events.
-		}
-	}
-	return text;
 }

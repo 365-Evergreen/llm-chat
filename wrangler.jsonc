@@ -6,7 +6,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "llm-chat",
   "main": "src/index.ts",
-  "compatibility_date": "2025-10-08",
+  "compatibility_date": "2026-12-30",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
     "binding": "ASSETS",
@@ -24,6 +24,7 @@
   "durable_objects": {
     "bindings": [{ "name": "ChatAgent", "class_name": "ChatAgent" }],
   },
+
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatAgent"] }],
   "d1_databases": [
     {

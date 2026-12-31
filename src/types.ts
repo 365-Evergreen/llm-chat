@@ -7,7 +7,7 @@ export interface Env {
 	AI: Ai;
 
 	/** Binding for static assets. */
-	ASSETS: { fetch: (request: Request) => Promise<Response> };
+	ASSETS: Fetcher;
 
 	/** Binding for D1 database (chat history persistence). */
 	D1: D1Database;
