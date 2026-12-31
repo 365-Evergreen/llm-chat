@@ -35,6 +35,11 @@
     "name": "scaffold-spfx-web-part",
     "binding": "SCAFFOLD_SPFX_WEB_PART_WORKFLOW",
     "class_name": "ScaffoldSPFxWebPartWorkflow"
+  },
+  {
+    "name": "scaffold-spfx-extension",
+    "binding": "SCAFFOLD_SPFX_EXTENSION_WORKFLOW",
+    "class_name": "ScaffoldSPFxExtensionWorkflow"
   }
 ]
 ,

@@ -481,5 +481,5 @@ async function touchSession(chatId: string, env: Env): Promise<void> {
 // - Workflows
 
 export { ScaffoldReactProjectWorkflow } from "./workflows/scaffold-react-project";
-
 export { ScaffoldSPFxWebPartWorkflow } from "./workflows/scaffold-spfx-web-part";
+export { ScaffoldSPFxExtensionWorkflow } from "./workflows/scaffold-spfx-extension";

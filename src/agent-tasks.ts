@@ -71,6 +71,26 @@ const TASK_WORKFLOWS: Record<string, AgentTaskWorkflow> = {
 			},
 		],
 	},
+	ScaffoldSPFxExtensionWorkflow: {
+		binding: "SCAFFOLD_SPFX_EXTENSION_WORKFLOW",
+		parameters: [
+			{
+				name: "projectId",
+				label: "Project ID",
+				type: "text",
+				required: true,
+				description: "URL-safe name for the new SPFx extension project",
+			},
+			{
+				name: "sourcePrefix",
+				label: "Source R2 prefix",
+				type: "text",
+				required: true,
+				description: "R2 prefix containing the SPFx starter files",
+				default: "repos/spfx-extension-starter",
+			},
+		],
+	},
 };
 
 export async function listAgentTasks(env: Env): Promise<AgentTask[]> {
