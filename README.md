@@ -1,153 +1,161 @@
-# LLM Chat Application Template
+# LLM Chat Application
 
-A simple, ready-to-deploy chat application template powered by Cloudflare Workers AI. This template provides a clean starting point for building AI chat applications with streaming responses.
-
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/templates/tree/main/llm-chat-app-template)
-
-<!-- dash-content-start -->
-
-## Demo
-
-This template demonstrates how to build an AI-powered chat interface using Cloudflare Workers AI with streaming responses. It features:
-
-- Real-time streaming of AI responses using Server-Sent Events (SSE)
-- Easy customization of models and system prompts
-- Support for AI Gateway integration
-- Clean, responsive UI that works on mobile and desktop
+A chat application powered by **Cloudflare Workers AI** with a **React + Vite + TypeScript** frontend, **D1** for chat history persistence, and **R2** for file uploads.
 
 ## Features
 
-- 💬 Simple and responsive chat interface
-- ⚡ Server-Sent Events (SSE) for streaming responses
+- 💬 React chat interface with streaming responses (SSE)
 - 🧠 Powered by Cloudflare Workers AI LLMs
-- 🛠️ Built with TypeScript and Cloudflare Workers
-- 📱 Mobile-friendly design
-- 🔄 Maintains chat history on the client
+- 💾 Chat history persistence with Cloudflare D1
+- 📎 File uploads stored in Cloudflare R2
+- ⚡ Built with Vite, React 19, and TypeScript
+- 📱 Responsive design for mobile and desktop
 - 🔎 Built-in Observability logging
-<!-- dash-content-end -->
 
-## Getting Started
+## Architecture
 
-### Prerequisites
-
-- [Node.js](https://nodejs.org/) (v18 or newer)
-- [Wrangler CLI](https://developers.cloudflare.com/workers/wrangler/install-and-update/)
-- A Cloudflare account with Workers AI access
-
-### Installation
-
-1. Clone this repository:
-
-   ```bash
-   git clone https://github.com/cloudflare/templates.git
-   cd templates/llm-chat-app
-   ```
-
-2. Install dependencies:
-
-   ```bash
-   npm install
-   ```
-
-3. Generate Worker type definitions:
-   ```bash
-   npm run cf-typegen
-   ```
-
-### Development
-
-Start a local development server:
-
-```bash
-npm run dev
 ```
-
-This will start a local server at http://localhost:8787.
-
-Note: Using Workers AI accesses your Cloudflare account even during local development, which will incur usage charges.
-
-### Deployment
-
-Deploy to Cloudflare Workers:
-
-```bash
-npm run deploy
-```
-
-### Monitor
-
-View real-time logs associated with any deployed Worker:
-
-```bash
-npm wrangler tail
+┌─────────────────────────────────────────────────────────┐
+│  React + Vite Frontend (client/)                        │
+│  - Chat UI with streaming (useChat hook)                │
+│  - Message list, input components                       │
+└─────────────────────┬───────────────────────────────────┘
+                      │ HTTP / API
+┌─────────────────────▼───────────────────────────────────┐
+│  Cloudflare Worker (src/index.ts)                       │
+│  - /api/chat          → Workers AI (streaming SSE)      │
+│  - /api/sessions      → D1 (chat history CRUD)          │
+│  - /api/upload        → R2 (file uploads)               │
+│  - /api/files         → R2 (list/download files)        │
+│  - /*                 → Static assets (Vite build)      │
+└─────────────────────┬───────────────────────────────────┘
+                      │
+         ┌────────────┼────────────┐
+         ▼            ▼            ▼
+       Workers AI    D1          R2
 ```
 
 ## Project Structure
 
 ```
 /
-├── public/             # Static assets
-│   ├── index.html      # Chat UI HTML
-│   └── chat.js         # Chat UI frontend script
+├── client/                  # React + Vite frontend
+│   ├── src/
+│   │   ├── components/      # React components
+│   │   │   ├── ChatInput.tsx
+│   │   │   ├── ChatMessage.tsx
+│   │   │   └── MessageList.tsx
+│   │   ├── hooks/
+│   │   │   └── useChat.ts   # Chat state + SSE streaming
+│   │   ├── App.tsx
+│   │   ├── main.tsx
+│   │   ├── styles.css
+│   │   └── types.ts
+│   ├── index.html
+│   ├── tsconfig.json
+│   └── vite.config.ts       # Builds to ../public
+├── public/                  # Vite build output (served as assets)
 ├── src/
-│   ├── index.ts        # Main Worker entry point
-│   └── types.ts        # TypeScript type definitions
-├── test/               # Test files
-├── wrangler.jsonc      # Cloudflare Worker configuration
-├── tsconfig.json       # TypeScript configuration
-└── README.md           # This documentation
+│   ├── index.ts             # Worker entry point + API routes
+│   └── types.ts             # Shared type definitions
+├── migrations/
+│   └── 0001_init.sql        # D1 schema for chat sessions/messages
+├── wrangler.jsonc           # Worker configuration + bindings
+├── tsconfig.json            # Worker TypeScript config
+└── package.json
 ```
 
-## How It Works
+## API Routes
 
-### Backend
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/chat` | Streaming AI chat (SSE) |
+| GET | `/api/sessions` | List chat sessions from D1 |
+| POST | `/api/sessions` | Create a new chat session |
+| GET | `/api/sessions/:id/messages` | List messages in a session |
+| POST | `/api/sessions/:id/messages` | Add a message to a session |
+| DELETE | `/api/sessions/:id` | Delete a session and its messages |
+| POST | `/api/upload` | Upload a file to R2 (multipart form) |
+| GET | `/api/files` | List files in R2 |
+| GET | `/api/files/:key` | Download a file from R2 |
 
-The backend is built with Cloudflare Workers and uses the Workers AI platform to generate responses. The main components are:
+## Getting Started
 
-1. **API Endpoint** (`/api/chat`): Accepts POST requests with chat messages and streams responses
-2. **Streaming**: Uses Server-Sent Events (SSE) for real-time streaming of AI responses
-3. **Workers AI Binding**: Connects to Cloudflare's AI service via the Workers AI binding
+### Prerequisites
 
-### Frontend
+- [Node.js](https://nodejs.org/) (v18+)
+- [Wrangler CLI](https://developers.cloudflare.com/workers/wrangler/install-and-update/)
+- A Cloudflare account with Workers AI, D1, and R2 access
 
-The frontend is a simple HTML/CSS/JavaScript application that:
+### Installation
 
-1. Presents a chat interface
-2. Sends user messages to the API
-3. Processes streaming responses in real-time
-4. Maintains chat history on the client side
+```bash
+npm install
+```
+
+### Development
+
+Run the Worker with the built frontend:
+
+```bash
+npm run dev
+```
+
+This builds the React app and starts Wrangler at http://localhost:8787.
+
+For hot-reloading frontend development, run Vite and Wrangler separately:
+
+```bash
+# Terminal 1 — Worker API
+npm run dev:worker
+
+# Terminal 2 — Vite dev server (proxies /api to Worker)
+npm run dev:client
+```
+
+Then open http://localhost:5173.
+
+### Database Migrations
+
+Apply D1 migrations locally:
+
+```bash
+npm run db:migrate
+```
+
+Apply to remote:
+
+```bash
+npm run db:migrate:remote
+```
+
+### Deployment
+
+```bash
+npm run deploy
+```
+
+This builds the frontend and deploys the Worker with all bindings.
 
 ## Customization
 
-### Changing the Model
+### Changing the AI Model
 
-To use a different AI model, update the `MODEL_ID` constant in `src/index.ts`. You can find available models in the [Cloudflare Workers AI documentation](https://developers.cloudflare.com/workers-ai/models/).
+Update `MODEL_ID` in `src/index.ts`. See [Workers AI models](https://developers.cloudflare.com/workers-ai/models/).
 
-### Using AI Gateway
+### Changing the System Prompt
 
-The template includes commented code for AI Gateway integration, which provides additional capabilities like rate limiting, caching, and analytics.
-
-To enable AI Gateway:
-
-1. [Create an AI Gateway](https://dash.cloudflare.com/?to=/:account/ai/ai-gateway) in your Cloudflare dashboard
-2. Uncomment the gateway configuration in `src/index.ts`
-3. Replace `YOUR_GATEWAY_ID` with your actual AI Gateway ID
-4. Configure other gateway options as needed:
-   - `skipCache`: Set to `true` to bypass gateway caching
-   - `cacheTtl`: Set the cache time-to-live in seconds
-
-Learn more about [AI Gateway](https://developers.cloudflare.com/ai-gateway/).
-
-### Modifying the System Prompt
-
-The default system prompt can be changed by updating the `SYSTEM_PROMPT` constant in `src/index.ts`.
+Update `SYSTEM_PROMPT` in `src/index.ts`.
 
 ### Styling
 
-The UI styling is contained in the `<style>` section of `public/index.html`. You can modify the CSS variables at the top to quickly change the color scheme.
+Modify CSS variables in `client/src/styles.css`.
 
 ## Resources
 
 - [Cloudflare Workers Documentation](https://developers.cloudflare.com/workers/)
 - [Cloudflare Workers AI Documentation](https://developers.cloudflare.com/workers-ai/)
-- [Workers AI Models](https://developers.cloudflare.com/workers-ai/models/)
+- [Cloudflare D1 Documentation](https://developers.cloudflare.com/d1/)
+- [Cloudflare R2 Documentation](https://developers.cloudflare.com/r2/)
+- [Vite Documentation](https://vite.dev/)
+- [React Documentation](https://react.dev/)

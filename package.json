@@ -1,12 +1,13 @@
 {
 	"name": "llm-chat",
-	"description": "A simple chat application powered by Cloudflare Workers AI",
+	"description": "A chat application powered by Cloudflare Workers AI, with React + Vite frontend, D1 history, and R2 uploads",
 	"cloudflare": {
 		"label": "LLM Chat App",
 		"products": [
 			"Workers",
 			"Workers AI",
-			"AI Gateway"
+			"D1",
+			"R2"
 		],
 		"categories": [
 			"ai"
@@ -20,25 +21,40 @@
 		"@cloudflare/vitest-pool-workers": "0.21.3",
 		"@cloudflare/workers-types": "^5.20261102.1",
 		"@types/node": "24.10.1",
+		"@types/react": "^19.3.4",
+		"@types/react-dom": "^19.3.0",
+		"@vitejs/plugin-react": "^6.4.0",
 		"@vitest/runner": "4.1.10",
 		"@vitest/snapshot": "4.1.10",
 		"typescript": "5.9.3",
+		"vite": "^8.4.6",
 		"vitest": "4.1.10",
 		"wrangler": "4.136.1"
 	},
 	"private": true,
+	"type": "module",
 	"scripts": {
 		"cf-typegen": "wrangler types",
-		"check": "tsc --noEmit && wrangler deploy --dry-run",
-		"deploy": "wrangler deploy",
-		"dev": "wrangler dev",
+		"check": "tsc --noEmit && tsc --noEmit -p client/tsconfig.json && wrangler deploy --dry-run",
+		"build": "vite build --config client/vite.config.ts",
+		"deploy": "npm run build && wrangler deploy",
+		"dev": "npm run build && wrangler dev",
+		"dev:client": "vite --config client/vite.config.ts",
+		"dev:worker": "wrangler dev",
+		"db:migrate": "wrangler d1 migrations apply D1 --local",
+		"db:migrate:remote": "wrangler d1 migrations apply D1 --remote",
 		"e2e:dev": "wrangler dev --config wrangler.e2e.jsonc",
 		"start": "wrangler dev",
-		"test": "vitest"
+		"test": "vitest",
+		"typecheck": "tsc --noEmit && tsc --noEmit -p client/tsconfig.json"
 	},
 	"allowScripts": {
 		"esbuild@0.28.1": true,
 		"workerd@1.20260811.1": true,
 		"workerd@1.20260921.1": true
+	},
+	"dependencies": {
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1"
 	}
 }
