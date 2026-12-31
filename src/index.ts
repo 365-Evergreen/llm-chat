@@ -482,22 +482,4 @@ async function touchSession(chatId: string, env: Env): Promise<void> {
 
 export { ScaffoldReactProjectWorkflow } from "./workflows/scaffold-react-project";
 
-export class IngestWorkflow extends WorkflowEntrypoint<Env, { docId: string }> {
-  async run(event: WorkflowEvent<{ docId: string }>, step: WorkflowStep) {
-    const text = await step.do("fetch doc", async () => {
-      const obj = await this.env.R2.get(`docs/${event.payload.docId}`);
-      return obj ? await obj.text() : "";
-    });
-    await step.do("index", async () => {
-      /* ... */
-    });
-  }
-}
-
-export class SummarizeWorkflow extends WorkflowEntrypoint<Env, { chatId: string }> {
-  async run(event: WorkflowEvent<{ chatId: string }>, step: WorkflowStep) {
-    await step.do("summarize", async () => {
-      /* ... */
-    });
-  }
-}
+export { ScaffoldSPFxWebPartWorkflow } from "./workflows/scaffold-spfx-web-part";

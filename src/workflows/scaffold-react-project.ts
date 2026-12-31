@@ -23,7 +23,7 @@ export class ScaffoldReactProjectWorkflow extends WorkflowEntrypoint<Env, Scaffo
     const { projectId } = event.payload;
     if (!isValidProjectId(projectId)) throw new NonRetryableError(`Invalid project ID: ${projectId}`);
     const sourcePrefix = requiredSourcePrefix(event.payload.sourcePrefix);
-    const prefix = `projects/${projectId}`;
+    const prefix = `projects/web/react/${projectId}/`;
     const destinationPrefix = `${prefix}/`;
 
     // 1. Create the folder marker so its browse URL exists while files are copied

@@ -32,14 +32,9 @@
     "class_name": "ScaffoldReactProjectWorkflow"
   },
   {
-    "name": "ingest-workflow",
-    "binding": "INGEST_WORKFLOW",
-    "class_name": "IngestWorkflow"
-  },
-  {
-    "name": "summarize-workflow",
-    "binding": "SUMMARIZE_WORKFLOW",
-    "class_name": "SummarizeWorkflow"
+    "name": "scaffold-spfx-web-part",
+    "binding": "SCAFFOLD_SPFX_WEB_PART_WORKFLOW",
+    "class_name": "ScaffoldSPFxWebPartWorkflow"
   }
 ]
 ,
