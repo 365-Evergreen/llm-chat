@@ -189,15 +189,19 @@ async function handleCreateSession(
 	env: Env,
 ): Promise<Response> {
 	try {
-		const { title } = (await request.json()) as { title?: string };
+		const body = (await request.json().catch(() => ({}))) as { initialPrompt?: unknown };
+		const initialPrompt = typeof body.initialPrompt === "string" ? body.initialPrompt.trim() : "";
+		if (!initialPrompt) return jsonError("initialPrompt is required", 400);
+
 		const id = crypto.randomUUID();
 		const now = new Date().toISOString();
+		const title = await env.ChatAgent.getByName(id).generateChatTitle(initialPrompt);
 
 		await env.D1.prepare(
 			"INSERT INTO chat_sessions (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)",
-		).bind(id, title || "New Chat", now, now).run();
+		).bind(id, title, now, now).run();
 
-		return Response.json({ id, title: title || "New Chat", created_at: now, updated_at: now }, { status: 201 });
+		return Response.json({ id, title, created_at: now, updated_at: now }, { status: 201 });
 	} catch (error) {
 		console.error("Error creating session:", error);
 		return jsonError("Failed to create session", 500);

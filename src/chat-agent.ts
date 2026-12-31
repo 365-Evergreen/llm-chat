@@ -1,6 +1,7 @@
 import { Think, type StreamCallback, type TurnConfig, type TurnContext } from "@cloudflare/think";
-import { tool, type ModelMessage, type UIMessage } from "ai";
+import { generateText, tool, type ModelMessage, type UIMessage } from "ai";
 import { z } from "zod";
+import { chatTitleFromPrompt, normalizeChatTitle } from "./chat-title";
 import { formatKnowledgeContext, retrieveKnowledge } from "./knowledge";
 import { STARTER_SOURCE_PREFIX, projectFolderUrl, projectIdFromName } from "./projects";
 import type { ChatMessage, Env } from "./types";
@@ -102,6 +103,21 @@ export class ChatAgent extends Think<Env> {
 				},
 			}),
 		};
+	}
+
+	async generateChatTitle(initialPrompt: string): Promise<string> {
+		try {
+			await this.ensureReady();
+			const result = await generateText({
+				model: this.resolveModel(),
+				system: "You write brief descriptive chat titles. Return only the title, using at most eight words and no quotes or explanation.",
+				prompt: `Summarize the initial user message for a chat history title:\n${initialPrompt}`,
+			});
+			return normalizeChatTitle(result.text, initialPrompt);
+		} catch (error) {
+			console.error("Failed to generate chat title", error);
+			return chatTitleFromPrompt(initialPrompt);
+		}
 	}
 
 	override async onStart(): Promise<void> {

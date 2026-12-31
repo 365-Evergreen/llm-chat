@@ -78,29 +78,32 @@ export function useChat() {
 		}
 	}, []);
 
-	const createSession = useCallback(async () => {
+	const createSession = useCallback(async (initialPrompt: string) => {
 		const chat = await api<ChatSession>("/api/sessions", {
 			method: "POST",
-			body: JSON.stringify({ title: "New Chat" }),
+			body: JSON.stringify({ initialPrompt }),
 		});
 		setSessions((current) => [chat, ...current]);
 		return chat;
 	}, []);
 
-	const createChat = useCallback(async () => {
-		try {
-			setError(null);
-			const chat = await createSession();
-			await selectChat(chat.id);
-		} catch (err) {
-			setError(errorMessage(err));
-		}
-	}, [createSession, selectChat]);
+	const createChat = useCallback(() => {
+		selectionRef.current += 1;
+		streamRef.current?.abort();
+		streamRef.current = null;
+		streamingRef.current = false;
+		activeChatRef.current = null;
+		setActiveChatId(null);
+		setMessages([]);
+		setIsLoading(false);
+		setIsStreaming(false);
+		setError(null);
+	}, []);
 
-	const ensureChat = useCallback(async () => {
+	const ensureChat = useCallback(async (initialPrompt: string) => {
 		const existing = activeChatRef.current;
 		if (existing) return existing;
-		const chat = await createSession();
+		const chat = await createSession(initialPrompt);
 		activeChatRef.current = chat.id;
 		setActiveChatId(chat.id);
 		setMessages([]);
@@ -137,7 +140,7 @@ export function useChat() {
 		let chatId = activeChatRef.current;
 
 		try {
-			if (!chatId) chatId = await ensureChat();
+			if (!chatId) chatId = await ensureChat(trimmed);
 			if (controller.signal.aborted || activeChatRef.current !== chatId) return;
 			setMessages((current) => [
 				...current,
