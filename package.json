@@ -57,6 +57,7 @@
 		"workerd@1.20260921.1": true
 	},
 	"dependencies": {
+		"lucide-react": "^1.98.0",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1"
 	}

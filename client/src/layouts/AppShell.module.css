@@ -1,74 +1,62 @@
-:root {
-    --app-background-color: #9b9b9b;
-    --header-background-color: #ffffff;
-    --footer-background-color: #ffffff;
-    --border-color: #e0e0e0;
-    --loading-banner-background-color: #fff3cd;
-    --loading-banner-color: #856404;
-    --loading-banner-border-color: #ffeeba;
-    --error-banner-background-color: #f8d7da;
-    --error-banner-color: #721c24;
-    --error-banner-border-color: #f5c6cb;
+.shell {
+	display: flex;
+	height: 100vh;
+	overflow: hidden;
+	background: #fff;
 }
 
-.appShell {
-display: flex;
-flex-direction: column;
-height: 100vh;
-overflow: hidden;
-background-color: var(--app-background-color);
-width: 100%;
-}
-
-.appHeader {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 1rem;
-    background-color: var(--header-background-color);
-    border-bottom: 1px solid var(--border-color);
-}
-
-.appNav {
-    display: flex;
-    gap: 0.5rem;
-}
-
-.chatControls {
-    display: flex;
-    gap: 0.5rem;
-    align-items: center;
+.main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	background: #fff;
 }
 
 .chatContainer {
-    padding: 0 4rem;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 12px;
+	width: 100%;
+	max-width: 780px;
+	min-height: 0;
+	margin: 0 auto;
+	padding: 0 24px 20px;
+	overflow: hidden;
+}
+
+.chatContainer :global(.message-list) {
+	flex: 1;
+	min-height: 0;
 }
 
 .loadingBanner {
-    padding: 0.5rem 1rem;
-    background-color: var(--loading-banner-background-color);
-    color: var(--loading-banner-color);
-    border: 1px solid var(--loading-banner-border-color);
-    border-radius: 4px;
-    margin-bottom: 0.5rem;
+	margin: 0;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid #ffeeba;
+	border-radius: 8px;
+	background: #fff3cd;
+	color: #856404;
+	font-size: 12px;
 }
 
-.errorBanner {
-    padding: 0.5rem 1rem;
-    background-color: var(--error-banner-background-color);
-    color: var(--error-banner-color);
-    border: 1px solid var(--error-banner-border-color);
-    border-radius: 4px;
-    margin-bottom: 0.5rem;
+.drawerBackdrop {
+	display: none;
 }
 
-.appFooter {
-    padding: 1rem;
-    background-color: var(--footer-background-color);
-    border-top: 1px solid var(--border-color);
-    text-align: center;
+@media (max-width: 700px) {
+	.chatContainer {
+		padding: 0 16px 16px;
+	}
+
+	.drawerBackdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 15;
+		display: block;
+		padding: 0;
+		border: 0;
+		background: rgb(0 0 0 / 25%);
+	}
 }

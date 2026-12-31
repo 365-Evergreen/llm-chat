@@ -1,3 +1,5 @@
+import {} from "lucide-react";
+
 interface IconProps { size?: number }
 
 function svg(path: React.ReactNode, size = 16, filled = false) {

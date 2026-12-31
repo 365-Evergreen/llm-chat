@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
-import type { ChatMessage } from "../types";
-import { ChatMessageBubble } from "./ChatMessage";
-
+import type { ChatMessage } from "../../types";
+import { ChatMessageBubble } from "../ChatMessage";
+import styles from "./MessageList.module.css";
 interface MessageListProps {
 	messages: ChatMessage[];
 }
@@ -14,7 +14,7 @@ export function MessageList({ messages }: MessageListProps) {
 	}, [messages]);
 
 	return (
-		<div className="message-list">
+		<div className={styles.messageList}>
 			{messages.map((msg, i) => (
 				<ChatMessageBubble key={i} message={msg} />
 			))}

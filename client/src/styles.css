@@ -622,3 +622,162 @@ body {
 		padding: 0.5rem;
 	}
 }
+
+/* Reference-style application chrome and conversation */
+.topbar {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 50px;
+	padding: 10px 16px;
+	border-bottom: 1px solid transparent;
+}
+
+.topbar-title {
+	overflow: hidden;
+	font-size: 14px;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.topbar-error {
+	margin: 0 0 0 auto;
+	font-size: 12px;
+}
+
+.error {
+	color: var(--danger);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.icon-button {
+	display: inline-grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--text-light);
+	cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled) {
+	background: var(--assistant-bg);
+	color: var(--text);
+}
+
+.icon-button:disabled {
+	cursor: default;
+	opacity: 0.35;
+}
+
+.message-list {
+	width: 100%;
+	max-width: 780px;
+	margin: 0 auto;
+	padding: 8px 4px 16px;
+	gap: 18px;
+}
+
+.message {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-width: 85%;
+	animation: none;
+}
+
+.message.user {
+	align-self: flex-end;
+	padding: 10px 14px;
+	border: 1px solid var(--border);
+	border-radius: 14px;
+	background: var(--surface);
+}
+
+.message.assistant {
+	align-self: stretch;
+	max-width: 100%;
+}
+
+.message .role {
+	color: var(--text-light);
+	font-size: 10px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.message.user .role {
+	display: none;
+}
+
+.message .text {
+	min-width: 0;
+}
+
+.message .text p {
+	margin: 0;
+	font-size: 14px;
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.composer-card {
+	display: flex;
+	flex-shrink: 0;
+	flex-direction: column;
+	gap: 8px;
+	padding: 12px 14px 8px;
+	border: 1px solid var(--border);
+	border-radius: 16px;
+	background: var(--surface);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 5%), 0 4px 16px rgb(0 0 0 / 6%);
+}
+
+.composer-card textarea {
+	width: 100%;
+	min-height: 44px;
+	max-height: 200px;
+	padding: 0;
+	border: 0;
+	outline: none;
+	background: transparent;
+	font: inherit;
+	font-size: 14px;
+	line-height: 1.55;
+	resize: none;
+}
+
+.composer-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.composer-meta {
+	color: var(--text-light);
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 11px;
+}
+
+.composer-actions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.composer-actions .send {
+	border-radius: 8px;
+	background: var(--primary);
+	color: white;
+}
+
+.composer-actions .send:hover:not(:disabled) {
+	background: var(--primary-hover);
+}

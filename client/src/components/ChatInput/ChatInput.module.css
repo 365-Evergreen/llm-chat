@@ -1,0 +1,53 @@
+:root {
+	--composer-card-bg: #1f1f1f;
+	--composer-bar-bg: #2c2c2c;
+	--composer-meta-color: #888;
+	--icon-button-bg: #444;
+	--icon-button-hover-bg: #555;
+	--send-bg: #007bff;
+	--send-hover-bg: #0056b3;
+}
+
+.composerCard {
+	background-color: var(--composer-card-bg);
+	padding: 1rem;
+	border-radius: 0.5rem;
+}
+
+.composerBar {
+	background-color: var(--composer-bar-bg);
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 0.5rem;
+	border-radius: 0.5rem;
+}
+
+.composerMeta {
+	color: var(--composer-meta-color);
+}
+
+.composerActions {
+	display: flex;
+	align-items: center;
+}
+
+.iconButton {
+	background-color: var(--icon-button-bg);
+	border: none;
+	padding: 0.5rem;
+	border-radius: 0.25rem;
+	cursor: pointer;
+}
+
+.iconButton:hover {
+	background-color: var(--icon-button-hover-bg);
+}
+
+.send {
+	background-color: var(--send-bg);
+}
+
+.send:hover {
+	background-color: var(--send-hover-bg);
+}

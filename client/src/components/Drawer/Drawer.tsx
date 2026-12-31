@@ -1,0 +1,98 @@
+import { ChatIcon, DocsIcon, PanelIcon, PlusIcon } from "../../icons";
+import type { ChatSession } from "../../types";
+import styles from "./Drawer.module.css";
+
+export type View = "chat" | "knowledge";
+
+interface DrawerProps {
+	open: boolean;
+	view: View;
+	chats: ChatSession[];
+	activeChat: string | null;
+	loading: boolean;
+	onToggle: () => void;
+	onNewChat: () => void;
+	onOpenChat: (id: string) => void;
+	onNavigate: (view: View) => void;
+}
+
+function relativeTime(timestamp: string): string {
+	const time = Date.parse(timestamp);
+	if (Number.isNaN(time)) return "";
+	const seconds = Math.max(0, Math.round((Date.now() - time) / 1000));
+	if (seconds < 60) return "just now";
+	const minutes = Math.round(seconds / 60);
+	if (minutes < 60) return `${minutes}m ago`;
+	const hours = Math.round(minutes / 60);
+	if (hours < 24) return `${hours}h ago`;
+	const days = Math.round(hours / 24);
+	if (days < 7) return `${days}d ago`;
+	return new Date(time).toLocaleDateString();
+}
+
+function navButton(view: View, current: View, label: string, icon: React.ReactNode, onNavigate: (view: View) => void) {
+	return (
+		<button type="button" className={`${styles.navItem}${view === current ? ` ${styles.active}` : ""}`} aria-pressed={view === current} onClick={() => onNavigate(view)}>
+			{icon}<span>{label}</span>
+		</button>
+	);
+}
+
+export function Drawer({
+	open,
+	view,
+	chats,
+	activeChat,
+	loading,
+	onToggle,
+	onNewChat,
+	onOpenChat,
+	onNavigate,
+}: DrawerProps) {
+	return (
+		<aside className={`${styles.drawer}${open ? "" : ` ${styles.closed}`}`} aria-label="Chat navigation" aria-hidden={!open}>
+			<div className={styles.drawerHead}>
+				<span className={styles.brand}>Paulibaby</span>
+				<button type="button" className={styles.iconButton} title="Hide sidebar" aria-label="Hide sidebar" onClick={onToggle}>
+					<PanelIcon />
+				</button>
+			</div>
+			<div className={styles.drawerBody}>
+				<button type="button" className={styles.newChat} onClick={onNewChat} disabled={loading}>
+					<span className={styles.newChatIcon}><PlusIcon /></span>New chat
+				</button>
+				<nav className={styles.drawerNav} aria-label="Views">
+					{navButton("chat", view, "Chats", <ChatIcon />, onNavigate)}
+					{navButton("knowledge", view, "Knowledge", <DocsIcon />, onNavigate)}
+				</nav>
+				<div className={styles.drawerSection}>
+					<span className={styles.sectionLabel}>Recent</span>
+					<ul className={styles.chatList}>
+						{chats.map((chat) => (
+							<li key={chat.id}>
+								<button
+									type="button"
+									className={`${styles.chatItem}${view === "chat" && chat.id === activeChat ? ` ${styles.active}` : ""}`}
+									onClick={() => onOpenChat(chat.id)}
+									title={chat.title}
+								>
+									<span className={styles.chatTitle}>{chat.title}</span>
+									<span className={styles.chatTime}>{relativeTime(chat.updated_at)}</span>
+								</button>
+							</li>
+						))}
+					</ul>
+					{loading && <p className={styles.drawerEmpty}>Loading conversations...</p>}
+					{!loading && chats.length === 0 && <p className={styles.drawerEmpty}>No conversations yet.</p>}
+				</div>
+			</div>
+			<div className={styles.drawerFoot}>
+				<span className={styles.avatar} aria-hidden="true">P</span>
+				<div className={styles.footId}>
+					<strong>Paulibaby</strong>
+					<span>Knowledge workspace</span>
+				</div>
+			</div>
+		</aside>
+	);
+}

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { CloseIcon, DocsIcon, ExternalIcon, PageIcon, PlusIcon } from "../icons";
-import type { SourceBrowseResult, SourceFile, SourceIndexResult } from "../types";
-
+import { CloseIcon, DocsIcon, ExternalIcon, PageIcon, PlusIcon } from "../../icons";
+import type { SourceBrowseResult, SourceFile, SourceIndexResult } from "../../types";
+import styles from "./KnowledgeSources.module.css";
 const MAX_PREVIEW_CHARS = 100_000;
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -185,13 +185,13 @@ export function KnowledgeSources() {
 
 	const segments = prefix.split("/").filter(Boolean);
 	return (
-		<main className="knowledge-page">
-			<section className="knowledge-header">
+		<main className={styles.knowledgePage}>
+			<section className={styles.knowledgeHeader}>
 				<div>
 					<h2>Knowledge sources</h2>
 					<p>Browse bucket folders and open source documents.</p>
 				</div>
-				<div className="knowledge-actions">
+				<div className={styles.knowledgeActions}>
 					<button type="button" className="secondary-button" onClick={() => setShowFolderForm(true)} disabled={uploading || indexing}>
 						<PlusIcon /> New folder
 					</button>
@@ -207,8 +207,8 @@ export function KnowledgeSources() {
 				</div>
 			</section>
 
-			<div className="knowledge-toolbar">
-				<nav className="breadcrumbs" aria-label="Folder breadcrumbs">
+			<div className={styles.knowledgeToolbar}>
+				<nav className={styles.breadcrumbs} aria-label="Folder breadcrumbs">
 					<button type="button" onClick={() => void loadDirectory("")}>Knowledge sources</button>
 					{segments.map((segment, index) => (
 						<span key={`${segment}-${index}`}>
@@ -216,7 +216,7 @@ export function KnowledgeSources() {
 						</span>
 					))}
 				</nav>
-				<label className="folder-mode">
+				<label className={styles.folderMode}>
 					Folder destination
 					<select value={folderMode} onChange={(event) => setFolderMode(event.target.value as "here" | "new")} disabled={uploading}>
 						<option value="here">Into current folder</option>
@@ -226,21 +226,21 @@ export function KnowledgeSources() {
 			</div>
 
 			{showFolderForm && (
-				<form className="new-folder-form" onSubmit={(event) => void createFolder(event)}>
+				<form className={styles.newFolderForm} onSubmit={(event) => void createFolder(event)}>
 					<input autoFocus value={folderName} onChange={(event) => setFolderName(event.target.value)} placeholder="Folder name" aria-label="New folder name" />
 					<button type="submit" className="primary-button" disabled={!folderName.trim() || uploading}>Create</button>
 					<button type="button" className="secondary-button" onClick={() => setShowFolderForm(false)}>Cancel</button>
 				</form>
 			)}
 
-			{notice && <div className="success-banner">{notice}</div>}
-			{error && <div className="error-banner">{error}</div>}
+			{notice && <div className={styles.successBanner}>{notice}</div>}
+			{error && <div className={styles.errorBanner}>{error}</div>}
 
 			{loading ? (
-				<div className="empty-state">Loading folder...</div>
+				<div className={styles.emptyState}>Loading folder...</div>
 			) : browse && (
 				<>
-					<div className="folder-grid">
+					<div className={styles.folderGrid}>
 						{browse.directories.map((directory) => (
 							<button type="button" className="folder-card" key={directory.path} onClick={() => void loadDirectory(directory.path)}>
 								<DocsIcon size={22} />
@@ -248,15 +248,15 @@ export function KnowledgeSources() {
 							</button>
 						))}
 						{browse.files.map((file) => (
-							<button type="button" className="file-card" key={file.key} onClick={() => void openDocument(file)}>
+							<button type="button" className={styles.fileCard} key={file.key} onClick={() => void openDocument(file)}>
 								<PageIcon size={22} />
-								<span className="file-card-name">{file.name}</span>
-								<span className="file-card-meta">{formatBytes(file.size)} · {file.status}</span>
+								<span className={styles.fileCardName}>{file.name}</span>
+								<span className={styles.fileCardMeta}>{formatBytes(file.size)} · {file.status}</span>
 							</button>
 						))}
 					</div>
 					{!browse.directories.length && !browse.files.length && (
-						<div className="empty-state">This folder is empty. Create a folder or upload files.</div>
+						<div className={styles.emptyState}>This folder is empty. Create a folder or upload files.</div>
 					)}
 				</>
 			)}
@@ -286,27 +286,27 @@ export function KnowledgeSources() {
 			/>
 
 			{selectedFile && (
-				<div className="document-modal-backdrop" onClick={() => setSelectedFile(null)}>
-					<section className="document-modal" role="dialog" aria-modal="true" aria-label={selectedFile.name} onClick={(event) => event.stopPropagation()}>
-						<header className="document-modal-header">
+				<div className={styles.documentModalBackdrop} onClick={() => setSelectedFile(null)}>
+					<section className={styles.documentModal} role="dialog" aria-modal="true" aria-label={selectedFile.name} onClick={(event) => event.stopPropagation()}>
+						<header className={styles.documentModalHeader}>
 							<div>
 								<h3>{selectedFile.name}</h3>
 								<p>{selectedFile.key}</p>
 							</div>
 							<button type="button" className="icon-button" aria-label="Close document" onClick={() => setSelectedFile(null)}><CloseIcon /></button>
 						</header>
-						<div className="document-meta">{formatBytes(selectedFile.size)} · {selectedFile.status}</div>
+						<div className={styles.documentMeta}>{formatBytes(selectedFile.size)} · {selectedFile.status}</div>
 						{documentLoading ? (
-							<div className="empty-state">Opening document...</div>
+							<div className={styles.emptyState}>Opening document...</div>
 						) : documentError ? (
-							<div className="error-banner">{documentError}</div>
+							<div className={styles.errorBanner}>{documentError}</div>
 						) : isTextFile(selectedFile) ? (
-							<pre className="document-preview">{documentText || "This document is empty."}</pre>
+							<pre className={styles.documentPreview}>{documentText || "This document is empty."}</pre>
 						) : (
-							<div className="empty-state">Preview is unavailable for this file type.</div>
+							<div className={styles.emptyState}>Preview is unavailable for this file type.</div>
 						)}
-						{documentTruncated && <p className="document-truncated">Preview truncated to {MAX_PREVIEW_CHARS.toLocaleString()} characters.</p>}
-						<a className="document-open" href={fileUrl(selectedFile.key)} target="_blank" rel="noreferrer"><ExternalIcon /> Open original</a>
+						{documentTruncated && <p className={styles.documentTruncated}>Preview truncated to {MAX_PREVIEW_CHARS.toLocaleString()} characters.</p>}
+						<a className={styles.documentOpen} href={fileUrl(selectedFile.key)} target="_blank" rel="noreferrer"><ExternalIcon /> Open original</a>
 					</section>
 				</div>
 			)}

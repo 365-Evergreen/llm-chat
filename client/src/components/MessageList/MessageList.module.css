@@ -1,0 +1,20 @@
+.messageList {
+	display: flex;
+	flex-direction: column;
+	overflow-y: auto;
+	height: 100%;
+}
+
+.messageList::-webkit-scrollbar {
+	width: 8px;
+}
+
+.messageList::-webkit-scrollbar-thumb {
+	background-color: rgba(0, 0, 0, 0.2);
+	border-radius: 4px;
+}
+
+.messageList::-webkit-scrollbar-track {
+	background-color: rgba(0, 0, 0, 0.1);
+	border-radius: 4px;
+}
