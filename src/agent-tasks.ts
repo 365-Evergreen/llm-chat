@@ -51,25 +51,23 @@ const TASK_WORKFLOWS: Record<string, AgentTaskWorkflow> = {
 			},
 		],
 	},
-	IngestWorkflow: {
-		binding: "INGEST_WORKFLOW",
+	ScaffoldSPFxWebPartWorkflow: {
+		binding: "SCAFFOLD_SPFX_WEB_PART_WORKFLOW",
 		parameters: [
 			{
-				name: "docId",
-				label: "Document ID",
+				name: "projectId",
+				label: "Project ID",
 				type: "text",
 				required: true,
+				description: "URL-safe name for the new SPFx web part project",
 			},
-		],
-	},
-	SummarizeWorkflow: {
-		binding: "SUMMARIZE_WORKFLOW",
-		parameters: [
 			{
-				name: "chatId",
-				label: "Chat ID",
+				name: "sourcePrefix",
+				label: "Source R2 prefix",
 				type: "text",
 				required: true,
+				description: "R2 prefix containing the SPFx starter files",
+				default: "repos/spfx-web-part-starter",
 			},
 		],
 	},
