@@ -1,4 +1,4 @@
-import { PanelIcon } from "../../icons";
+import { layout as PanelIcon } from "../../icons";
 import styles from "./TopBar.module.css";
 interface TopBarProps {
 	title: string;
