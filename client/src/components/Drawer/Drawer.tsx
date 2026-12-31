@@ -1,8 +1,9 @@
+import { LibraryIcon } from "lucide-react/dist/lucide-react.suffixed.js";
 import { chat as ChatIcon, files as DocsIcon, layout as PanelIcon, plus as PlusIcon } from "../../icons";
 import type { ChatSession } from "../../types";
 import styles from "./Drawer.module.css";
 
-export type View = "chat" | "tasks" | "knowledge";
+export type View = "chat" | "tasks" | "library" | "knowledge";
 
 interface DrawerProps {
 	open: boolean;
@@ -62,9 +63,11 @@ export function Drawer({
 					<span className={styles.newChatIcon}><PlusIcon /></span>New chat
 				</button>
 				<nav className={styles.drawerNav} aria-label="Views">
-					{navButton("chat", view, "Chats", <ChatIcon />, onNavigate)}
+					
 					{navButton("tasks", view, "Tasks", <DocsIcon />, onNavigate)}
+					{navButton("library", view, "Library", <LibraryIcon />, onNavigate)}
 					{navButton("knowledge", view, "Knowledge", <DocsIcon />, onNavigate)}
+					{navButton("chat", view, "Chats", <ChatIcon />, onNavigate)}
 				</nav>
 				<div className={styles.drawerSection}>
 					<span className={styles.sectionLabel}>Recent</span>
