@@ -84,6 +84,7 @@
 .navItem .expanded{
 	flex: 1;
 	display: flex;
+	flex-direction: row;
 	align-items: start;
 	justify-content: start;
 	gap: 6px;

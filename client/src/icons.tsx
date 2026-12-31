@@ -1,4 +1,4 @@
-import {Plus, Check, Speech, FileText, Library, Search, Settings, Layout, Trash2, Send, StopCircle, Shield, File, Copy, X, ArrowLeft, ExternalLink, Code} from "lucide-react";
+import {Plus, Check, Speech, Brain, FileText, Library, Search, Settings, Layout, Trash2, Send, StopCircle, Shield, File, Copy, X, ArrowLeft, ExternalLink, Code} from "lucide-react";
 
 
 
@@ -7,6 +7,7 @@ export const check = Check;
 export const chat = Speech;
 export const files = FileText;
 export const library = Library;
+export const brain = Brain;
 export const search = Search;
 export const settings = Settings;
 export const layout = Layout;
