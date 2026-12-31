@@ -2,11 +2,17 @@
  * LLM Chat Application
  *
  * A chat application using Cloudflare Workers AI with streaming responses (SSE),
- * D1 for session metadata, Durable Objects for chat history, and R2 for file uploads.
+ * D1 for session/source metadata, Durable Objects for chat history, and R2 for source files.
  *
  * @license MIT
  */
 import { Env, ChatMessage } from "./types";
+import {
+	formatKnowledgeContext,
+	indexSourceFile,
+	listSourceFiles,
+	retrieveKnowledge,
+} from "./knowledge";
 
 export { ChatAgent } from "./chat-agent";
 
@@ -73,7 +79,18 @@ export default {
 			return handleDeleteSession(sessionMatch[1], env);
 		}
 
-		// POST /api/upload — upload a file to R2
+		// POST /api/sources/index — index a page of existing R2 objects
+		if (path === "/api/sources/index") {
+			if (request.method !== "POST") return jsonError("Method not allowed", 405);
+			return handleIndexSources(request, env);
+		}
+
+		// GET /api/sources/search — search D1 and retrieve matching R2 documents
+		if (path === "/api/sources/search" && request.method === "GET") {
+			return handleSearchSources(url, env);
+		}
+
+		// POST /api/upload — upload a file to R2 and index text content
 		if (path === "/api/upload") {
 			if (request.method !== "POST") {
 				return jsonError("Method not allowed", 405);
@@ -81,7 +98,7 @@ export default {
 			return handleUpload(request, env);
 		}
 
-		// GET /api/files — list files in R2
+		// GET /api/files — list indexed source-file metadata from D1
 		if (path === "/api/files" && request.method === "GET") {
 			return handleListFiles(env);
 		}
@@ -132,8 +149,19 @@ async function handleChatRequest(
 			return jsonError("A user message is required", 400);
 		}
 		await touchSession(chatId, env);
+		let knowledgeContext = "";
+		const latestUserMessage = [...history].reverse().find((message) => message.role === "user");
+		if (latestUserMessage) {
+			try {
+				knowledgeContext = formatKnowledgeContext(
+					await retrieveKnowledge(env, latestUserMessage.content),
+				);
+			} catch (error) {
+				console.error("Error retrieving source knowledge:", error);
+			}
+		}
 		const messages: ChatMessage[] = [
-			{ role: "system", content: SYSTEM_PROMPT },
+			{ role: "system", content: SYSTEM_PROMPT + knowledgeContext },
 			...history.map(({ role, content }) => ({ role, content })),
 		];
 		const inputs = {
@@ -275,20 +303,28 @@ async function handleUpload(request: Request, env: Env): Promise<Response> {
 		}
 
 		const key = `uploads/${crypto.randomUUID()}-${file.name}`;
-		const buffer = await file.arrayBuffer();
-
-		await env.R2.put(key, buffer, {
+		const bytes = new Uint8Array(await file.arrayBuffer());
+		await env.R2.put(key, bytes, {
 			httpMetadata: { contentType: file.type || "application/octet-stream" },
 			customMetadata: { originalName: file.name },
+		});
+		const sourceFile = await indexSourceFile(env, {
+			key,
+			name: file.name,
+			contentType: file.type,
+			bytes,
 		});
 
 		return Response.json(
 			{
-				key,
-				name: file.name,
-				size: file.size,
-				contentType: file.type,
-				uploadedAt: new Date().toISOString(),
+				key: sourceFile.r2_key,
+				name: sourceFile.name,
+				size: sourceFile.size,
+				contentType: sourceFile.content_type,
+				uploadedAt: sourceFile.created_at,
+				status: sourceFile.status,
+				indexed: sourceFile.status === "indexed",
+				indexingError: sourceFile.error,
 			},
 			{ status: 201 },
 		);
@@ -300,23 +336,95 @@ async function handleUpload(request: Request, env: Env): Promise<Response> {
 
 async function handleListFiles(env: Env): Promise<Response> {
 	try {
-		const list = await env.R2.list({ prefix: "uploads/" });
-		const files = await Promise.all(
-			list.objects.map(async (obj) => {
-				const metadata = await env.R2.head(obj.key);
-				return {
-					key: obj.key,
-					name: metadata?.customMetadata?.originalName ?? obj.key.split("/").pop(),
-					size: obj.size,
-					contentType: metadata?.httpMetadata?.contentType,
-					uploadedAt: obj.uploaded,
-				};
-			}),
-		);
-		return Response.json(files);
+		const files = await listSourceFiles(env);
+		return Response.json(files.map((file) => ({
+			id: file.id,
+			key: file.r2_key,
+			name: file.name,
+			size: file.size,
+			contentType: file.content_type,
+			contentHash: file.content_hash,
+			uploadedAt: file.created_at,
+			status: file.status,
+			indexedAt: file.indexed_at,
+			indexingError: file.error,
+		})));
 	} catch (error) {
 		console.error("Error listing files:", error);
 		return jsonError("Failed to list files", 500);
+	}
+}
+
+async function handleIndexSources(request: Request, env: Env): Promise<Response> {
+	try {
+		const body = (await request.json().catch(() => ({}))) as {
+			prefix?: unknown;
+			cursor?: unknown;
+		};
+		const prefix = typeof body.prefix === "string" && body.prefix ? body.prefix : "uploads/";
+		const cursor = typeof body.cursor === "string" && body.cursor ? body.cursor : undefined;
+		if (prefix.length > 512) return jsonError("prefix is too long", 400);
+
+		const page = await env.R2.list({ prefix, cursor, limit: 100 });
+		let indexed = 0;
+		let skipped = 0;
+		let unsupported = 0;
+		const errors: Array<{ key: string; error: string }> = [];
+		for (const object of page.objects) {
+			const existing = await env.D1.prepare(
+				"SELECT id, status FROM source_files WHERE r2_key = ?",
+			).bind(object.key).first<{ id: string; status: string }>();
+			if (existing && existing.status !== "error") {
+				skipped++;
+				continue;
+			}
+			if (existing) {
+				await env.D1.prepare("DELETE FROM source_files WHERE id = ?")
+					.bind(existing.id)
+					.run();
+			}
+			try {
+				const value = await env.R2.get(object.key);
+				if (!value) continue;
+				const bytes = new Uint8Array(await value.arrayBuffer());
+				const file = await indexSourceFile(env, {
+					key: object.key,
+					name: value.customMetadata?.originalName ?? object.key.split("/").pop() ?? object.key,
+					contentType: value.httpMetadata?.contentType ?? "application/octet-stream",
+					bytes,
+				});
+				if (file.status === "indexed") indexed++;
+				else unsupported++;
+			} catch (error) {
+				errors.push({
+					key: object.key,
+					error: error instanceof Error ? error.message : "Indexing failed",
+				});
+			}
+		}
+		return Response.json({
+			indexed,
+			skipped,
+			unsupported,
+			errors,
+			nextCursor: page.truncated ? page.cursor ?? null : null,
+		});
+	} catch (error) {
+		console.error("Error indexing source files:", error);
+		return jsonError("Failed to index source files", 500);
+	}
+}
+
+async function handleSearchSources(url: URL, env: Env): Promise<Response> {
+	const query = url.searchParams.get("q")?.trim() ?? "";
+	if (!query) return jsonError("q is required", 400);
+	try {
+		return Response.json(await retrieveKnowledge(env, query), {
+			headers: { "cache-control": "no-store" },
+		});
+	} catch (error) {
+		console.error("Error searching source files:", error);
+		return jsonError("Failed to search source files", 500);
 	}
 }
 

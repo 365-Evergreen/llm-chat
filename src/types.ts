@@ -50,3 +50,42 @@ export interface StoredFile {
 	contentType: string;
 	uploadedAt: string;
 }
+
+export type SourceFileStatus = "pending" | "indexed" | "unsupported" | "error";
+
+/** Metadata and indexing state for an R2 source object. */
+export interface SourceFileRecord {
+	id: string;
+	r2_key: string;
+	name: string;
+	content_type: string;
+	size: number;
+	content_hash: string;
+	status: SourceFileStatus;
+	error: string | null;
+	created_at: string;
+	updated_at: string;
+	indexed_at: string | null;
+}
+
+/** A D1 FTS match; the original document remains in R2. */
+export interface SourceMatch {
+	fileId: string;
+	r2Key: string;
+	name: string;
+	chunkIndex: number;
+	excerpt: string;
+}
+
+export interface RetrievedSourceDocument {
+	fileId: string;
+	r2Key: string;
+	name: string;
+	content: string;
+	truncated: boolean;
+}
+
+export interface SourceRetrieval {
+	matches: SourceMatch[];
+	documents: RetrievedSourceDocument[];
+}
