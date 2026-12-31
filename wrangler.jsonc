@@ -30,6 +30,16 @@
     "name": "llm-chat-scaffold-react-project",
     "binding": "SCAFFOLD_REACT_PROJECT_WORKFLOW",
     "class_name": "ScaffoldReactProjectWorkflow"
+  },
+  {
+    "name": "ingest-workflow",
+    "binding": "INGEST_WORKFLOW",
+    "class_name": "IngestWorkflow"
+  },
+  {
+    "name": "summarize-workflow",
+    "binding": "SUMMARIZE_WORKFLOW",
+    "class_name": "SummarizeWorkflow"
   }
 ]
 ,

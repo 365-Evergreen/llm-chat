@@ -8,6 +8,13 @@
  */
 import { Env } from "./types";
 import {
+	AgentTaskError,
+	getAgentTask,
+	getAgentTaskParameters,
+	listAgentTasks,
+	runAgentTask,
+} from "./agent-tasks";
+import {
 	indexSourceFile,
 	listSourceFiles,
 	retrieveKnowledge,
@@ -46,6 +53,26 @@ export default {
 				return jsonError("Method not allowed", 405);
 			}
 			return handleChatRequest(request, env);
+		}
+
+		// GET /api/tasks — list agent task records from D1
+		if (path === "/api/tasks") {
+			if (request.method !== "GET") return jsonError("Method not allowed", 405);
+			return handleListAgentTasks(env);
+		}
+
+		// POST /api/tasks/:id/run — collect params and start the task's workflow
+		const taskRunMatch = path.match(/^\/api\/tasks\/([^/]+)\/run$/);
+		if (taskRunMatch) {
+			if (request.method !== "POST") return jsonError("Method not allowed", 405);
+			return handleRunAgentTask(decodeURIComponent(taskRunMatch[1]), request, env);
+		}
+
+		// GET /api/tasks/:id — get a task and its workflow parameter form
+		const taskMatch = path.match(/^\/api\/tasks\/([^/]+)$/);
+		if (taskMatch) {
+			if (request.method !== "GET") return jsonError("Method not allowed", 405);
+			return handleGetAgentTask(decodeURIComponent(taskMatch[1]), env);
 		}
 
 		// GET /api/sessions — list chat sessions from D1
@@ -393,7 +420,54 @@ async function handleGetFile(key: string, env: Env): Promise<Response> {
 	}
 }
 
+// ── Agent tasks (D1 + Workflows) ────────────────────────────────────────────
+
+async function handleListAgentTasks(env: Env): Promise<Response> {
+	try {
+		return Response.json(await listAgentTasks(env), {
+			headers: { "cache-control": "no-store" },
+		});
+	} catch (error) {
+		return agentTaskError(error, "Failed to list agent tasks");
+	}
+}
+
+async function handleGetAgentTask(id: string, env: Env): Promise<Response> {
+	try {
+		const task = await getAgentTask(env, id);
+		return Response.json(
+			{ task, parameters: getAgentTaskParameters(task) },
+			{ headers: { "cache-control": "no-store" } },
+		);
+	} catch (error) {
+		return agentTaskError(error, "Failed to load agent task");
+	}
+}
+
+async function handleRunAgentTask(
+	id: string,
+	request: Request,
+	env: Env,
+): Promise<Response> {
+	try {
+		const task = await getAgentTask(env, id);
+		const body = (await request.json().catch(() => null)) as { params?: unknown } | null;
+		if (!body || typeof body !== "object") {
+			throw new AgentTaskError("Invalid JSON body");
+		}
+		return Response.json(await runAgentTask(env, task, body.params), { status: 202 });
+	} catch (error) {
+		return agentTaskError(error, "Failed to run agent task");
+	}
+}
+
 // ── Helpers ─────────────────────────────────────────────────────────────────
+
+function agentTaskError(error: unknown, fallback: string): Response {
+	if (error instanceof AgentTaskError) return jsonError(error.message, error.status);
+	console.error(fallback, error);
+	return jsonError(fallback, 500);
+}
 
 function jsonError(message: string, status: number): Response {
 	return Response.json({ error: message }, { status });

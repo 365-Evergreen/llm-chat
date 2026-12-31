@@ -47,3 +47,32 @@ export interface SourceIndexResult {
 	errors: Array<{ key: string; error: string }>;
 	nextCursor: string | null;
 }
+
+export interface AgentTask {
+	id: string;
+	title: string;
+	workflow: string;
+	binding: string;
+	classname: string;
+	created_at: string;
+}
+
+export type AgentTaskParameterType = "text" | "number" | "boolean";
+
+export interface AgentTaskParameter {
+	name: string;
+	label: string;
+	type: AgentTaskParameterType;
+	required: boolean;
+	default?: string | number | boolean;
+	description?: string;
+}
+
+export interface AgentTaskDetails {
+	task: AgentTask;
+	parameters: AgentTaskParameter[];
+}
+
+export interface AgentTaskRunResult {
+	instanceId: string;
+}
