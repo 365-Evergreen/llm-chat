@@ -1,6 +1,7 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
 import { gunzipSync } from "fflate"; // pure-JS gunzip, works in Workers
+import { isValidProjectId, projectFolderUrl } from "../projects";
 
 export type ScaffoldParams = {
   projectId: string;   // e.g. "acme-site" — also the R2 prefix
@@ -33,10 +34,19 @@ function parseTar(buf: Uint8Array): TarEntry[] {
 export class ScaffoldReactProjectWorkflow extends WorkflowEntrypoint<Env, ScaffoldParams> {
   async run(event: WorkflowEvent<ScaffoldParams>, step: WorkflowStep) {
     const { projectId, repo, ref = "main", starterPath } = event.payload;
+    if (!isValidProjectId(projectId)) throw new NonRetryableError(`Invalid project ID: ${projectId}`);
     if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new NonRetryableError(`Invalid repo: ${repo}`);
     const prefix = `projects/${projectId}`;
 
-    // 1. Download the starter archive into R2 — keeps the step result tiny
+    // 1. Create the folder marker so its browse URL exists while files are copied
+    await step.do("create project folder", async () => {
+      await this.env.R2.put(`${prefix}/`, new Uint8Array(), {
+        httpMetadata: { contentType: "application/x-directory" },
+        customMetadata: { directory: "true" },
+      });
+    });
+
+    // 2. Download the starter archive into R2 — keeps the step result tiny
     const archive = await step.do(
       "download starter archive",
       { retries: { limit: 3, delay: "10 seconds", backoff: "exponential" }, timeout: "5 minutes" },
@@ -50,7 +60,7 @@ export class ScaffoldReactProjectWorkflow extends WorkflowEntrypoint<Env, Scaffo
       },
     );
 
-    // 2. Extract every file into R2 and write a manifest
+    // 3. Extract every file into R2 and write a manifest
     const manifest = await step.do(
       "extract files to R2",
       { retries: { limit: 3, delay: "10 seconds", backoff: "linear" }, timeout: "10 minutes" },
@@ -80,12 +90,12 @@ export class ScaffoldReactProjectWorkflow extends WorkflowEntrypoint<Env, Scaffo
       },
     );
 
-    // 3. Drop the archive
+    // 4. Drop the archive
     await step.do("remove starter archive", async () => {
       await this.env.R2.delete(archive.key);
     });
 
-    // 4. Record the project in D1
+    // 5. Record the project in D1
     await step.do("record project in D1", async () => {
       await this.env.D1.prepare(
         `INSERT INTO projects (id, repo, ref, r2_prefix, file_count, created_at)
@@ -98,6 +108,6 @@ export class ScaffoldReactProjectWorkflow extends WorkflowEntrypoint<Env, Scaffo
         .run();
     });
 
-    return { projectId, prefix, ...manifest };
+    return { projectId, prefix, url: projectFolderUrl(projectId), ...manifest };
   }
 }

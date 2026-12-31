@@ -2,7 +2,7 @@
  * Type definitions for the LLM chat application.
  */
 
-export interface Env {
+export interface Env extends Cloudflare.Env {
 	/** Binding for the Workers AI API. */
 	AI: Ai;
 
