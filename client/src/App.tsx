@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useChat } from "./hooks/useChat";
 import { MessageList } from "./components/MessageList";
 import { ChatInput } from "./components/ChatInput";
 import { TopBar } from "./components/TopBar";
+import { KnowledgeSources } from "./components/KnowledgeSources";
 import type { ChatMessage } from "./types";
 
 const WELCOME_MESSAGE: ChatMessage = {
@@ -10,6 +12,7 @@ const WELCOME_MESSAGE: ChatMessage = {
 };
 
 export default function App() {
+	const [page, setPage] = useState<"chat" | "knowledge">("chat");
 	const {
 		messages,
 		sessions,
@@ -27,48 +30,59 @@ export default function App() {
 			<header className="app-header">
 				<div>
 					<h1>Paulibaby</h1>
-					<p>Chatbot</p>
+					<p>{page === "chat" ? "Chatbot" : "Knowledge sources"}</p>
+					<nav className="app-nav" aria-label="Main navigation">
+						<button type="button" className={page === "chat" ? "active" : ""} onClick={() => setPage("chat")}>Chat</button>
+						<button type="button" className={page === "knowledge" ? "active" : ""} onClick={() => setPage("knowledge")}>Knowledge sources</button>
+					</nav>
 				</div>
-				<div className="chat-controls">
-					<select
-						aria-label="Chat history"
-						value={activeChatId ?? ""}
-						onChange={(event) => void selectChat(event.target.value)}
-						disabled={isLoading || isStreaming || sessions.length === 0}
-					>
-						{sessions.map((session) => (
-							<option key={session.id} value={session.id}>
-								{session.title === "New Chat"
-									? `New Chat (${session.id.slice(0, 8)})`
-									: session.title}
-							</option>
-						))}
-					</select>
-					<button
-						onClick={() => void createChat()}
-						className="clear-button"
-						disabled={isLoading || isStreaming}
-					>
-						New Chat
-					</button>
-				</div>
+				{page === "chat" && (
+					<div className="chat-controls">
+						<select
+							aria-label="Chat history"
+							value={activeChatId ?? ""}
+							onChange={(event) => void selectChat(event.target.value)}
+							disabled={isLoading || isStreaming || sessions.length === 0}
+						>
+							{sessions.map((session) => (
+								<option key={session.id} value={session.id}>
+									{session.title === "New Chat"
+										? `New Chat (${session.id.slice(0, 8)})`
+										: session.title}
+								</option>
+							))}
+						</select>
+						<button
+							onClick={() => void createChat()}
+							className="clear-button"
+							disabled={isLoading || isStreaming}
+						>
+							New Chat
+						</button>
+					</div>
+				)}
 			</header>
-			<TopBar
-				title="Paulibaby"
-				drawerOpen={false}
-			
-				onOpenDrawer={() => {}}
-			/>
-
-			<main className="chat-container">
-				{isLoading && <div className="loading-banner">Loading chat history...</div>}
-				<MessageList messages={messages.length ? messages : [WELCOME_MESSAGE]} />
-				{error && <div className="error-banner">{error}</div>}
-				<ChatInput
-					onSend={sendMessage}
-					disabled={isLoading || isStreaming || !activeChatId}
+			{page === "chat" && (
+				<TopBar
+					title="Paulibaby"
+					drawerOpen={false}
+					onOpenDrawer={() => {}}
 				/>
-			</main>
+			)}
+
+			{page === "chat" ? (
+				<main className="chat-container">
+					{isLoading && <div className="loading-banner">Loading chat history...</div>}
+					<MessageList messages={messages.length ? messages : [WELCOME_MESSAGE]} />
+					{error && <div className="error-banner">{error}</div>}
+					<ChatInput
+						onSend={sendMessage}
+						disabled={isLoading || isStreaming || !activeChatId}
+					/>
+				</main>
+			) : (
+				<KnowledgeSources />
+			)}
 
 			<footer className="app-footer">
 				<span>Cloudflare Workers AI · Durable Objects · D1 · R2</span>

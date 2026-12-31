@@ -13,6 +13,13 @@ import {
 	listSourceFiles,
 	retrieveKnowledge,
 } from "./knowledge";
+import {
+	browseSources,
+	createSourceDirectory,
+	normalizeSourceDirectory,
+	SourcePathError,
+	storeSourceUpload,
+} from "./sources";
 
 export { ChatAgent } from "./chat-agent";
 
@@ -77,6 +84,17 @@ export default {
 		const sessionMatch = path.match(/^\/api\/sessions\/([^/]+)$/);
 		if (sessionMatch && request.method === "DELETE") {
 			return handleDeleteSession(sessionMatch[1], env);
+		}
+
+		// GET /api/sources/browse — list a folder's immediate files and subfolders
+		if (path === "/api/sources/browse" && request.method === "GET") {
+			return handleBrowseSources(url, env);
+		}
+
+		// POST /api/sources/directories — create a folder marker in R2
+		if (path === "/api/sources/directories") {
+			if (request.method !== "POST") return jsonError("Method not allowed", 405);
+			return handleCreateDirectory(request, env);
 		}
 
 		// POST /api/sources/index — index a page of existing R2 objects
@@ -295,40 +313,10 @@ async function handleDeleteSession(
 
 async function handleUpload(request: Request, env: Env): Promise<Response> {
 	try {
-		const formData = await request.formData();
-		const file = formData.get("file") as File | null;
-
-		if (!file) {
-			return jsonError("No file provided", 400);
-		}
-
-		const key = `uploads/${crypto.randomUUID()}-${file.name}`;
-		const bytes = new Uint8Array(await file.arrayBuffer());
-		await env.R2.put(key, bytes, {
-			httpMetadata: { contentType: file.type || "application/octet-stream" },
-			customMetadata: { originalName: file.name },
-		});
-		const sourceFile = await indexSourceFile(env, {
-			key,
-			name: file.name,
-			contentType: file.type,
-			bytes,
-		});
-
-		return Response.json(
-			{
-				key: sourceFile.r2_key,
-				name: sourceFile.name,
-				size: sourceFile.size,
-				contentType: sourceFile.content_type,
-				uploadedAt: sourceFile.created_at,
-				status: sourceFile.status,
-				indexed: sourceFile.status === "indexed",
-				indexingError: sourceFile.error,
-			},
-			{ status: 201 },
-		);
+		const sourceFile = await storeSourceUpload(env, await request.formData());
+		return Response.json({ ...sourceFile, indexed: sourceFile.status === "indexed" }, { status: 201 });
 	} catch (error) {
+		if (error instanceof SourcePathError) return jsonError(error.message, 400);
 		console.error("Error uploading file:", error);
 		return jsonError("Failed to upload file", 500);
 	}
@@ -355,13 +343,42 @@ async function handleListFiles(env: Env): Promise<Response> {
 	}
 }
 
+async function handleBrowseSources(url: URL, env: Env): Promise<Response> {
+	try {
+		return Response.json(await browseSources(env, url.searchParams.get("prefix") ?? ""), {
+			headers: { "cache-control": "no-store" },
+		});
+	} catch (error) {
+		if (error instanceof SourcePathError) return jsonError(error.message, 400);
+		console.error("Error browsing source files:", error);
+		return jsonError("Failed to browse source files", 500);
+	}
+}
+
+async function handleCreateDirectory(request: Request, env: Env): Promise<Response> {
+	try {
+		const body = (await request.json().catch(() => ({}))) as {
+			directory?: unknown;
+			name?: unknown;
+		};
+		const path = await createSourceDirectory(env, body.directory, body.name);
+		return Response.json({ path }, { status: 201 });
+	} catch (error) {
+		if (error instanceof SourcePathError) return jsonError(error.message, 400);
+		console.error("Error creating source directory:", error);
+		return jsonError("Failed to create directory", 500);
+	}
+}
+
 async function handleIndexSources(request: Request, env: Env): Promise<Response> {
 	try {
 		const body = (await request.json().catch(() => ({}))) as {
 			prefix?: unknown;
 			cursor?: unknown;
 		};
-		const prefix = typeof body.prefix === "string" && body.prefix ? body.prefix : "uploads/";
+		const prefix = normalizeSourceDirectory(
+			typeof body.prefix === "string" ? body.prefix : "uploads/",
+		);
 		const cursor = typeof body.cursor === "string" && body.cursor ? body.cursor : undefined;
 		if (prefix.length > 512) return jsonError("prefix is too long", 400);
 
@@ -371,6 +388,10 @@ async function handleIndexSources(request: Request, env: Env): Promise<Response>
 		let unsupported = 0;
 		const errors: Array<{ key: string; error: string }> = [];
 		for (const object of page.objects) {
+			if (object.key.endsWith("/")) {
+				skipped++;
+				continue;
+			}
 			const existing = await env.D1.prepare(
 				"SELECT id, status FROM source_files WHERE r2_key = ?",
 			).bind(object.key).first<{ id: string; status: string }>();
@@ -410,6 +431,7 @@ async function handleIndexSources(request: Request, env: Env): Promise<Response>
 			nextCursor: page.truncated ? page.cursor ?? null : null,
 		});
 	} catch (error) {
+		if (error instanceof SourcePathError) return jsonError(error.message, 400);
 		console.error("Error indexing source files:", error);
 		return jsonError("Failed to index source files", 500);
 	}

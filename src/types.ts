@@ -89,3 +89,25 @@ export interface SourceRetrieval {
 	matches: SourceMatch[];
 	documents: RetrievedSourceDocument[];
 }
+
+export interface SourceDirectoryEntry {
+	name: string;
+	path: string;
+}
+
+export interface SourceFileListEntry {
+	key: string;
+	name: string;
+	size: number;
+	contentType: string;
+	uploadedAt: string;
+	status: SourceFileStatus | "unindexed";
+	indexedAt: string | null;
+	indexingError: string | null;
+}
+
+export interface SourceBrowseResult {
+	prefix: string;
+	directories: SourceDirectoryEntry[];
+	files: SourceFileListEntry[];
+}
