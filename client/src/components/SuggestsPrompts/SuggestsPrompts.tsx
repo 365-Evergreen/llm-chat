@@ -9,12 +9,12 @@ const suggestions = [
 ];
 
 /** Empty state shown before any conversation is open. */
-export function SuggestedPrompts({ onPick }: { onPick: (seed: string) => void }) {
+export function SuggestedPrompts({ onPick, disabled = false }: { onPick: (seed: string) => void; disabled?: boolean }) {
 	return <main className={styles.hero}>
 		<h1>Hi, try asking me to build something</h1>
 		<div className={styles.heroActions}>
 			{suggestions.map(suggestion =>
-				<button key={suggestion} type="button" className={styles.chip} onClick={() => onPick(suggestion)}>
+				<button key={suggestion} type="button" className={styles.chip} disabled={disabled} onClick={() => onPick(suggestion)}>
 					{suggestion}
 				</button>)}
 		</div>

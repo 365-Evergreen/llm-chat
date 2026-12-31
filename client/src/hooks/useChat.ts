@@ -78,39 +78,46 @@ export function useChat() {
 		}
 	}, []);
 
+	const createSession = useCallback(async () => {
+		const chat = await api<ChatSession>("/api/sessions", {
+			method: "POST",
+			body: JSON.stringify({ title: "New Chat" }),
+		});
+		setSessions((current) => [chat, ...current]);
+		return chat;
+	}, []);
+
 	const createChat = useCallback(async () => {
 		try {
 			setError(null);
-			const chat = await api<ChatSession>("/api/sessions", {
-				method: "POST",
-				body: JSON.stringify({ title: "New Chat" }),
-			});
-			setSessions((current) => [chat, ...current]);
+			const chat = await createSession();
 			await selectChat(chat.id);
 		} catch (err) {
 			setError(errorMessage(err));
 		}
-	}, [selectChat]);
+	}, [createSession, selectChat]);
+
+	const ensureChat = useCallback(async () => {
+		const existing = activeChatRef.current;
+		if (existing) return existing;
+		const chat = await createSession();
+		activeChatRef.current = chat.id;
+		setActiveChatId(chat.id);
+		setMessages([]);
+		return chat.id;
+	}, [createSession]);
 
 	const initialize = useCallback(async () => {
 		setIsLoading(true);
 		try {
-			let items = await api<ChatSession[]>("/api/sessions");
-			if (items.length === 0) {
-				const chat = await api<ChatSession>("/api/sessions", {
-					method: "POST",
-					body: JSON.stringify({ title: "New Chat" }),
-				});
-				items = [chat];
-			}
+			const items = await api<ChatSession[]>("/api/sessions");
 			setSessions(items);
-			await selectChat(items[0].id);
 		} catch (err) {
 			setError(errorMessage(err));
 		} finally {
 			setIsLoading(false);
 		}
-	}, [selectChat]);
+	}, []);
 
 	useEffect(() => {
 		if (initializedRef.current) return;
@@ -119,22 +126,25 @@ export function useChat() {
 	}, [initialize]);
 
 	const sendMessage = useCallback(async (content: string) => {
-		const chatId = activeChatRef.current;
 		const trimmed = content.trim();
-		if (!chatId || !trimmed || streamingRef.current) return;
+		if (!trimmed || streamingRef.current) return;
 
 		const controller = new AbortController();
 		streamRef.current = controller;
 		streamingRef.current = true;
 		setIsStreaming(true);
 		setError(null);
-		setMessages((current) => [
-			...current,
-			{ role: "user", content: trimmed },
-			{ role: "assistant", content: "" },
-		]);
+		let chatId = activeChatRef.current;
 
 		try {
+			if (!chatId) chatId = await ensureChat();
+			if (controller.signal.aborted || activeChatRef.current !== chatId) return;
+			setMessages((current) => [
+				...current,
+				{ role: "user", content: trimmed },
+				{ role: "assistant", content: "" },
+			]);
+
 			const response = await fetch("/api/chat", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
@@ -218,7 +228,7 @@ export function useChat() {
 				setIsStreaming(false);
 			}
 		}
-	}, []);
+	}, [ensureChat]);
 
 	return {
 		messages,

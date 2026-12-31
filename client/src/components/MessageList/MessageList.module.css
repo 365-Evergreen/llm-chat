@@ -1,8 +1,9 @@
 .messageList {
 	display: flex;
+	flex: 1;
 	flex-direction: column;
+	min-height: 0;
 	overflow-y: auto;
-	height: 100%;
 }
 
 .messageList::-webkit-scrollbar {

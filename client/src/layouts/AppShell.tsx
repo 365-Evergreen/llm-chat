@@ -5,14 +5,8 @@ import { ChatInput } from "../components";
 import { TopBar } from "../components";
 import { KnowledgeSources } from "../components";
 import { Drawer, type View } from "../components";
-import type { ChatMessage } from "../types";
 import { SuggestedPrompts } from "../components";
 import styles from "./AppShell.module.css";
-
-const WELCOME_MESSAGE: ChatMessage = {
-	role: "assistant",
-	content: "Welcome to Paulibaby! Ask me anything to get started.",
-};
 
 export default function AppShell() {
 	const [page, setPage] = useState<View>("chat");
@@ -74,14 +68,17 @@ export default function AppShell() {
 				/>
 				{page === "chat" ? (
 					<main className={styles.chatContainer}>
-						{isLoading && <div className={styles.loadingBanner}>Loading chat history...</div>}
-						<MessageList messages={messages.length ? messages : [WELCOME_MESSAGE]} />
+						{isLoading && activeChatId && <div className={styles.loadingBanner}>Loading chat history...</div>}
+						{messages.length > 0 ? (
+							<MessageList messages={messages} />
+						) : (
+							<SuggestedPrompts onPick={sendMessage} disabled={isLoading || isStreaming} />
+						)}
 						<ChatInput
 							onSend={sendMessage}
-							disabled={isLoading || isStreaming || !activeChatId}
+							disabled={isLoading || isStreaming}
 							chatLabel={activeChatId ?? "new"}
 						/>
-                        <SuggestedPrompts onPick={sendMessage} />
 					</main>
 				) : (
 					<KnowledgeSources />

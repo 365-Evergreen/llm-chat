@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { send as SendIcon } from "../../icons";
 import styles from "./ChatInput.module.css";
 interface ChatInputProps {
@@ -9,14 +9,12 @@ interface ChatInputProps {
 
 export function ChatInput({ onSend, disabled, chatLabel = "new" }: ChatInputProps) {
 	const [value, setValue] = useState("");
-	const textareaRef = useRef<HTMLTextAreaElement>(null);
 
 	const handleSend = useCallback(() => {
 		const trimmed = value.trim();
 		if (!trimmed || disabled) return;
 		onSend(trimmed);
 		setValue("");
-		if (textareaRef.current) textareaRef.current.style.height = "auto";
 	}, [value, disabled, onSend]);
 
 	const handleKeyDown = useCallback(
@@ -31,14 +29,11 @@ export function ChatInput({ onSend, disabled, chatLabel = "new" }: ChatInputProp
 
 	const handleInput = useCallback((event: React.ChangeEvent<HTMLTextAreaElement>) => {
 		setValue(event.target.value);
-		event.target.style.height = "auto";
-		event.target.style.height = `${event.target.scrollHeight}px`;
 	}, []);
 
 	return (
 		<form className={styles.composerCard} onSubmit={(event) => { event.preventDefault(); handleSend(); }}>
 			<textarea
-				ref={textareaRef}
 				value={value}
 				onChange={handleInput}
 				onKeyDown={handleKeyDown}
