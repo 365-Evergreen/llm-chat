@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useChat } from "../hooks/useChat";
 import { MessageList } from "../components/MessageList";
 import { ChatInput } from "../components/ChatInput";
-import { TopBar } from "../components/TopBar";
+//import { TopBar } from "../components/TopBar";
 import { KnowledgeSources } from "../components/KnowledgeSources";
 import type { ChatMessage } from "../types";
 import styles from "./AppShell.module.css";
@@ -62,13 +62,7 @@ export default function AppShell() {
                     </div>
                 )}
             </header>
-            {page === "chat" && (
-                <TopBar
-                    title="Paulibaby"
-                    drawerOpen={false}
-                    onOpenDrawer={() => {}}
-                />
-            )}
+          
 
             {page === "chat" ? (
                 <main className={styles.chatContainer}>
