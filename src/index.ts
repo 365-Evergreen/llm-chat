@@ -19,7 +19,7 @@ import {
 	SourcePathError,
 	storeSourceUpload,
 } from "./sources";
-
+import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 export { ChatAgent } from "./chat-agent";
 
 export default {
@@ -403,4 +403,27 @@ async function touchSession(chatId: string, env: Env): Promise<void> {
 	await env.D1.prepare("UPDATE chat_sessions SET updated_at = ? WHERE id = ?")
 		.bind(new Date().toISOString(), chatId)
 		.run();
+}
+// - Workflows
+
+export { ScaffoldReactProjectWorkflow } from "./workflows/scaffold-react-project";
+
+export class IngestWorkflow extends WorkflowEntrypoint<Env, { docId: string }> {
+  async run(event: WorkflowEvent<{ docId: string }>, step: WorkflowStep) {
+    const text = await step.do("fetch doc", async () => {
+      const obj = await this.env.R2.get(`docs/${event.payload.docId}`);
+      return obj ? await obj.text() : "";
+    });
+    await step.do("index", async () => {
+      /* ... */
+    });
+  }
+}
+
+export class SummarizeWorkflow extends WorkflowEntrypoint<Env, { chatId: string }> {
+  async run(event: WorkflowEvent<{ chatId: string }>, step: WorkflowStep) {
+    await step.do("summarize", async () => {
+      /* ... */
+    });
+  }
 }

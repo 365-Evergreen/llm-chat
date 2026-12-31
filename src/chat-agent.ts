@@ -1,5 +1,6 @@
 import { Think, type StreamCallback, type TurnConfig, type TurnContext } from "@cloudflare/think";
 import { tool, type ModelMessage, type UIMessage } from "ai";
+import {callable} from "agents"
 import { z } from "zod";
 import { formatKnowledgeContext, retrieveKnowledge } from "./knowledge";
 import type { ChatMessage, Env } from "./types";
