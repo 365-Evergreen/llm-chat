@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from "react";
-import { SendIcon } from "../../icons";
+import { send as SendIcon } from "../../icons";
 import styles from "./ChatInput.module.css";
 interface ChatInputProps {
 	onSend: (message: string) => void;

@@ -1,4 +1,4 @@
-import { ChatIcon, DocsIcon, PanelIcon, PlusIcon } from "../../icons";
+import { chat as ChatIcon, files as DocsIcon, layout as PanelIcon, plus as PlusIcon } from "../../icons";
 import type { ChatSession } from "../../types";
 import styles from "./Drawer.module.css";
 
