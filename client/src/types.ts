@@ -76,3 +76,15 @@ export interface AgentTaskDetails {
 export interface AgentTaskRunResult {
 	instanceId: string;
 }
+
+export interface NotebookPage {
+	id: string;
+	title: string;
+	key: string;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface NotebookPageDetail extends NotebookPage {
+	content: string;
+}

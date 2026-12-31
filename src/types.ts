@@ -111,3 +111,26 @@ export interface SourceBrowseResult {
 	directories: SourceDirectoryEntry[];
 	files: SourceFileListEntry[];
 }
+
+/** Internal ownership metadata for a notebook page. */
+export interface PageRecord {
+	id: string;
+	r2_key: string;
+	title: string;
+	creator_email: string;
+	created_at: string;
+	updated_at: string;
+}
+
+/** Public metadata for a page owned by the current creator. */
+export interface PageListEntry {
+	id: string;
+	title: string;
+	key: string;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface PageDetail extends PageListEntry {
+	content: string;
+}

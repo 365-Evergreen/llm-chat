@@ -5,6 +5,7 @@ import type {
 	SourceMatch,
 	SourceRetrieval,
 } from "./types";
+import { isNotebookKey, NOTEBOOK_PREFIX } from "./notebook";
 
 const MAX_SOURCE_BYTES = 1024 * 1024;
 const CHUNK_SIZE = 2000;
@@ -76,6 +77,7 @@ async function getSourceFile(env: Env, id: string): Promise<SourceFileRecord> {
 /** Store the original object in R2 before calling this function. */
 export async function indexSourceFile(env: Env, input: SourceFileInput): Promise<SourceFileRecord> {
 	const { key, name, contentType, bytes } = input;
+	if (isNotebookKey(key)) throw new Error("Notebook pages are managed through the pages API");
 	const id = crypto.randomUUID();
 	const now = new Date().toISOString();
 	const hash = await sha256(bytes);
@@ -132,8 +134,8 @@ export async function indexSourceFile(env: Env, input: SourceFileInput): Promise
 
 export async function listSourceFiles(env: Env): Promise<SourceFileRecord[]> {
 	const { results } = await env.D1.prepare(
-		"SELECT id, r2_key, name, content_type, size, content_hash, status, error, created_at, updated_at, indexed_at FROM source_files ORDER BY updated_at DESC LIMIT 100",
-	).all<SourceFileRecord>();
+		"SELECT id, r2_key, name, content_type, size, content_hash, status, error, created_at, updated_at, indexed_at FROM source_files WHERE r2_key NOT LIKE ? ORDER BY updated_at DESC LIMIT 100",
+	).bind(`${NOTEBOOK_PREFIX}%`).all<SourceFileRecord>();
 	return results.map(normalizeSourceFile);
 }
 
@@ -187,10 +189,10 @@ export async function retrieveKnowledge(env: Env, query: string): Promise<Source
 		`SELECT f.file_id, f.file_name, f.chunk_index, f.content, sf.r2_key
 		FROM source_file_fts AS f
 		JOIN source_files AS sf ON sf.id = f.file_id
-		WHERE source_file_fts MATCH ? AND sf.status = 'indexed'
+		WHERE source_file_fts MATCH ? AND sf.status = 'indexed' AND sf.r2_key NOT LIKE ?
 		ORDER BY rank
 		LIMIT ?`,
-	).bind(matchQuery, SEARCH_MATCH_LIMIT).all<SourceMatchRow>();
+	).bind(matchQuery, `${NOTEBOOK_PREFIX}%`, SEARCH_MATCH_LIMIT).all<SourceMatchRow>();
 
 	const matches: SourceMatch[] = results.map((row) => ({
 		fileId: row.file_id,

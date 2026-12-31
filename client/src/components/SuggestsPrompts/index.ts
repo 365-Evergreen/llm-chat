@@ -1,1 +1,1 @@
-export * from "./SuggestsPrompts";
+export * from "./SuggestedPrompts";

@@ -7,23 +7,34 @@ import { KnowledgeSources } from "../components";
 import { Drawer, type View } from "../components";
 import { SuggestedPrompts } from "../components";
 import { Tasks } from "../components/Tasks";
+import { Library, PageEditor } from "../components";
 import styles from "./AppShell.module.css";
+
+function titleFromChatOutput(content: string): string {
+  const firstLine = content.split(/\r?\n/).find((line) => line.trim())?.trim() ?? "";
+  const title = firstLine.replace(/^#+\s*/, "").replace(/[*_`]/g, "").trim();
+  return (title || "Untitled page").slice(0, 200);
+}
 
 function viewFromPath(pathname: string): View {
   if (pathname === "/knowledge") return "knowledge";
   if (pathname === "/tasks") return "tasks";
+  if (pathname === "/library") return "library";
   return "chat";
 }
 
 function pathForView(view: View): string {
   if (view === "knowledge") return "/knowledge";
   if (view === "tasks") return "/tasks";
+  if (view === "library") return "/library";
   return "/";
 }
 
 export default function AppShell() {
   const [page, setPage] = useState<View>(() => viewFromPath(window.location.pathname));
   const [drawerOpen, setDrawerOpen] = useState(true);
+  const [pageDraft, setPageDraft] = useState<{ title: string; content: string } | null>(null);
+  const [libraryRefreshKey, setLibraryRefreshKey] = useState(0);
   const {
     messages,
     sessions,
@@ -40,7 +51,9 @@ export default function AppShell() {
     ? activeChat?.title ?? "New chat"
     : page === "knowledge"
       ? "File explorer"
-      : "Tasks";
+      : page === "library"
+        ? "Library"
+        : "Tasks";
 
   useEffect(() => {
     const handlePopState = () => setPage(viewFromPath(window.location.pathname));
@@ -67,6 +80,15 @@ export default function AppShell() {
   };
   const navigate = (view: View) => {
     showView(view);
+    closeOnMobile();
+  };
+  const createPageFromChat = (content: string) => {
+    setPageDraft({ title: titleFromChatOutput(content), content });
+  };
+  const pageSaved = () => {
+    setPageDraft(null);
+    setLibraryRefreshKey((current) => current + 1);
+    showView("library");
     closeOnMobile();
   };
 
@@ -97,7 +119,7 @@ export default function AppShell() {
           <main className={styles.chatContainer}>
             {isLoading && activeChatId && <div className={styles.loadingBanner}>Loading chat history...</div>}
             {messages.length > 0 ? (
-              <MessageList messages={messages} />
+              <MessageList messages={messages} onCreatePage={createPageFromChat} />
             ) : (
               <SuggestedPrompts onPick={sendMessage} disabled={isLoading || isStreaming} />
             )}
@@ -109,10 +131,20 @@ export default function AppShell() {
           </main>
         ) : page === "knowledge" ? (
           <KnowledgeSources />
+        ) : page === "library" ? (
+          <Library refreshKey={libraryRefreshKey} />
         ) : (
           <Tasks />
         )}
       </div>
+      {pageDraft && (
+        <PageEditor
+          title={pageDraft.title}
+          content={pageDraft.content}
+          onClose={() => setPageDraft(null)}
+          onSaved={pageSaved}
+        />
+      )}
     </div>
   );
 }

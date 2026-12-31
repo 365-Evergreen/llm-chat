@@ -6,6 +6,7 @@ import type {
 	SourceFileRecord,
 } from "./types";
 import { indexSourceFile } from "./knowledge";
+import { isNotebookKey } from "./notebook";
 
 const SOURCE_FILE_COLUMNS =
 	"id, r2_key, name, content_type, size, content_hash, status, error, created_at, updated_at, indexed_at";
@@ -69,6 +70,7 @@ export async function createSourceDirectory(
 	const base = normalizeSourceDirectory(directory);
 	const folder = normalizeFolderName(name);
 	const path = `${base}${folder}/`;
+	if (isNotebookKey(path)) throw new SourcePathError("Notebook pages are managed through the pages API");
 	await ensureSourceDirectory(env, path);
 	return path;
 }
@@ -114,6 +116,7 @@ export async function storeSourceUpload(
 	const key = hasCustomPath
 		? await uniqueSourceKey(env, directory, relativePath)
 		: `${directory}${relativePath}`;
+	if (isNotebookKey(key)) throw new SourcePathError("Notebook pages are managed through the pages API");
 	const bytes = new Uint8Array(await file.arrayBuffer());
 	const parent = key.includes("/") ? key.slice(0, key.lastIndexOf("/") + 1) : "";
 	await ensureSourceDirectory(env, parent);
@@ -152,7 +155,7 @@ export async function browseSources(env: Env, directory: unknown): Promise<Sourc
 	const files = new Map<string, SourceFileListEntry>();
 	const addDirectory = (path: string) => {
 		const normalized = path.endsWith("/") ? path : `${path}/`;
-		if (!normalized.startsWith(prefix)) return;
+		if (isNotebookKey(normalized) || !normalized.startsWith(prefix)) return;
 		const relative = normalized.slice(prefix.length).replace(/\/+$/, "");
 		if (!relative || relative.includes("/")) return;
 		directories.set(normalized, { name: relative, path: normalized });
@@ -169,6 +172,7 @@ export async function browseSources(env: Env, directory: unknown): Promise<Sourc
 		});
 		for (const path of page.delimitedPrefixes) addDirectory(path);
 		for (const object of page.objects) {
+			if (isNotebookKey(object.key)) continue;
 			if (object.key.endsWith("/")) {
 				if (object.key !== prefix) addDirectory(object.key);
 				continue;

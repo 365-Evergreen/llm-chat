@@ -4,11 +4,12 @@ import type { ChatMessage } from "../../types";
 import styles from "./ChatMessage.module.css";
 interface ChatMessageProps {
 	message: ChatMessage;
+	onCreatePage?: (content: string) => void;
 }
 
 type CopyStatus = "idle" | "copied" | "error";
 
-export function ChatMessageBubble({ message }: ChatMessageProps) {
+export function ChatMessageBubble({ message, onCreatePage }: ChatMessageProps) {
 	const isUser = message.role === "user";
 	const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
 
@@ -43,6 +44,16 @@ export function ChatMessageBubble({ message }: ChatMessageProps) {
 			</div>
 			{message.role === "assistant" && message.content && (
 				<div className={styles.messageActions}>
+					{onCreatePage && (
+						<button
+							type="button"
+							className={styles.copyButton}
+							onClick={() => onCreatePage(message.content)}
+							title="Save response as a private Markdown page"
+						>
+							Save as page
+						</button>
+					)}
 					<button
 						type="button"
 						className={`${styles.copyButton}${copyStatus === "error" ? ` ${styles.copyError}` : ""}`}

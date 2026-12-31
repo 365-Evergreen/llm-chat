@@ -26,6 +26,15 @@ import {
 	SourcePathError,
 	storeSourceUpload,
 } from "./sources";
+import {
+	createPage,
+	creatorEmailFromRequest,
+	getPage,
+	getPageRecordByKey,
+	listPages,
+	PageError,
+} from "./pages";
+import { isNotebookKey } from "./notebook";
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 export { ChatAgent } from "./chat-agent";
 
@@ -104,6 +113,20 @@ export default {
 			return handleDeleteSession(sessionMatch[1], env);
 		}
 
+		// GET/POST /api/pages — list or create private notebook pages
+		if (path === "/api/pages") {
+			if (request.method === "GET") return handleListPages(request, env);
+			if (request.method === "POST") return handleCreatePage(request, env);
+			return jsonError("Method not allowed", 405);
+		}
+
+		// GET /api/pages/:id — read a page owned by the current creator
+		const pageMatch = path.match(/^\/api\/pages\/([^/]+)$/);
+		if (pageMatch) {
+			if (request.method !== "GET") return jsonError("Method not allowed", 405);
+			return handleGetPage(request, decodeURIComponent(pageMatch[1]), env);
+		}
+
 		// GET /api/sources/browse — list a folder's immediate files and subfolders
 		if (path === "/api/sources/browse" && request.method === "GET") {
 			return handleBrowseSources(url, env);
@@ -142,7 +165,7 @@ export default {
 		// GET /api/files/:key — download a file from R2
 		const fileMatch = path.match(/^\/api\/files\/(.+)$/);
 		if (fileMatch && request.method === "GET") {
-			return handleGetFile(decodeURIComponent(fileMatch[1]), env);
+			return handleGetFile(request, decodeURIComponent(fileMatch[1]), env);
 		}
 
 		// 404 for unmatched API routes
@@ -264,6 +287,41 @@ async function handleDeleteSession(
 	}
 }
 
+// ── Private notebook pages (D1 + R2) ───────────────────────────────────────────────────────
+
+async function handleListPages(request: Request, env: Env): Promise<Response> {
+	try {
+		return Response.json(await listPages(env, request), {
+			headers: { "cache-control": "private, no-store" },
+		});
+	} catch (error) {
+		return pageError(error, "Failed to list notebook pages");
+	}
+}
+
+async function handleCreatePage(request: Request, env: Env): Promise<Response> {
+	try {
+		const body = (await request.json().catch(() => null)) as { title?: unknown; content?: unknown } | null;
+		if (!body) throw new PageError("Invalid JSON body");
+		return Response.json(await createPage(env, request, body), {
+			status: 201,
+			headers: { "cache-control": "private, no-store" },
+		});
+	} catch (error) {
+		return pageError(error, "Failed to create notebook page");
+	}
+}
+
+async function handleGetPage(request: Request, id: string, env: Env): Promise<Response> {
+	try {
+		return Response.json(await getPage(env, request, id), {
+			headers: { "cache-control": "private, no-store" },
+		});
+	} catch (error) {
+		return pageError(error, "Failed to load notebook page");
+	}
+}
+
 // ── File Uploads (R2) ───────────────────────────────────────────────────────
 
 async function handleUpload(request: Request, env: Env): Promise<Response> {
@@ -343,6 +401,10 @@ async function handleIndexSources(request: Request, env: Env): Promise<Response>
 		let unsupported = 0;
 		const errors: Array<{ key: string; error: string }> = [];
 		for (const object of page.objects) {
+			if (isNotebookKey(object.key)) {
+				skipped++;
+				continue;
+			}
 			if (object.key.endsWith("/")) {
 				skipped++;
 				continue;
@@ -405,20 +467,25 @@ async function handleSearchSources(url: URL, env: Env): Promise<Response> {
 	}
 }
 
-async function handleGetFile(key: string, env: Env): Promise<Response> {
+async function handleGetFile(request: Request, key: string, env: Env): Promise<Response> {
 	try {
-		const obj = await env.R2.get(key);
-		if (!obj) {
-			return jsonError("File not found", 404);
+		const notebookPage = isNotebookKey(key);
+		if (notebookPage) {
+			const creatorEmail = creatorEmailFromRequest(request);
+			await getPageRecordByKey(env, creatorEmail, key);
 		}
+		const obj = await env.R2.get(key);
+		if (!obj) return jsonError("File not found", 404);
 		return new Response(obj.body, {
 			headers: {
 				"content-type": obj.httpMetadata?.contentType ?? "application/octet-stream",
 				"content-disposition": `inline; filename="${obj.customMetadata?.originalName ?? key}"`,
 				"etag": obj.httpEtag,
+				...(notebookPage ? { "cache-control": "private, no-store" } : {}),
 			},
 		});
 	} catch (error) {
+		if (error instanceof PageError) return jsonError(error.message, error.status);
 		console.error("Error getting file:", error);
 		return jsonError("Failed to get file", 500);
 	}
@@ -466,6 +533,12 @@ async function handleRunAgentTask(
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
+
+function pageError(error: unknown, fallback: string): Response {
+	if (error instanceof PageError) return jsonError(error.message, error.status);
+	console.error(fallback, error);
+	return jsonError(fallback, 500);
+}
 
 function agentTaskError(error: unknown, fallback: string): Response {
 	if (error instanceof AgentTaskError) return jsonError(error.message, error.status);

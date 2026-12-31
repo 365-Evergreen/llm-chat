@@ -1,4 +1,4 @@
-import styles from "./SuggestsPrompts.module.css";
+import styles from "./SuggestedPrompts.module.css";
 const suggestions = [
   "Summarise what changed in the approved docs this week",
   "Write a TypeScript program and run it offline",
