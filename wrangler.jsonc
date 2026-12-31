@@ -15,8 +15,32 @@
 	"observability": {
 		"enabled": true
 	},
-	"ai": {
-		"binding": "AI"
-	},
+	
+  "ai": {
+    "binding": "AI"
+  },
+  "unsafe": {
+    "bindings": [
+      {
+        "name": "AI_SEARCH",
+        "type": "ai_search_namespace",
+        "namespace": "codemode"
+      }
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "D1",
+      "database_id": "f9f07dec-e4bf-459d-aacd-5d653899bb65"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "R2",
+      "bucket_name": "codemode-kb"
+    }
+  ]
+  // ...
+,
 	"upload_source_maps": true
 }
