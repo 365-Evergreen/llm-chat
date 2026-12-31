@@ -23,5 +23,5 @@ export function projectIdFromName(name: string): string {
 
 export function projectFolderUrl(projectId: string): string {
 	if (!isValidProjectId(projectId)) throw new Error(`Invalid project ID: ${projectId}`);
-	return `/api/sources/browse?prefix=${encodeURIComponent(`projects/${projectId}/`)}`;
+	return `/knowledge?prefix=${encodeURIComponent(`projects/${projectId}/`)}`;
 }

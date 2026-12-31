@@ -13,6 +13,7 @@ import type {
   SourceIndexResult,
 } from "../../types";
 import styles from "./KnowledgeSources.module.css";
+
 const MAX_PREVIEW_CHARS = 100_000;
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -39,6 +40,18 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function formatDate(timestamp: string): string {
+  const date = new Date(timestamp);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+}
+
+function fileType(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 && dot < name.length - 1
+    ? name.slice(dot + 1).toUpperCase()
+    : "File";
+}
+
 function fileUrl(key: string): string {
   return `/api/files/${key.split("/").map(encodeURIComponent).join("/")}`;
 }
@@ -61,8 +74,18 @@ function folderRelativePath(file: File, mode: "here" | "new"): string {
   return parts.length > 1 ? parts.slice(1).join("/") : file.name;
 }
 
+function updateBrowserUrl(path: string) {
+  const url = new URL(window.location.href);
+  if (path) url.searchParams.set("prefix", path);
+  else url.searchParams.delete("prefix");
+  window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
 export function KnowledgeSources() {
-  const [prefix, setPrefix] = useState("");
+  const [initialPrefix] = useState(
+    () => new URLSearchParams(window.location.search).get("prefix") ?? "",
+  );
+  const [prefix, setPrefix] = useState(initialPrefix);
   const [browse, setBrowse] = useState<SourceBrowseResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -113,7 +136,8 @@ export function KnowledgeSources() {
         `/api/sources/browse?prefix=${encodeURIComponent(path)}`,
       );
       setBrowse(result);
-      setPrefix(path);
+      setPrefix(result.prefix);
+      updateBrowserUrl(result.prefix);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -123,8 +147,8 @@ export function KnowledgeSources() {
   }, []);
 
   useEffect(() => {
-    void loadDirectory("");
-  }, [loadDirectory]);
+    void loadDirectory(initialPrefix);
+  }, [loadDirectory, initialPrefix]);
 
   const createFolder = async (event: FormEvent) => {
     event.preventDefault();
@@ -215,17 +239,19 @@ export function KnowledgeSources() {
   };
 
   const segments = prefix.split("/").filter(Boolean);
+  const isEmpty = browse && !browse.directories.length && !browse.files.length;
+
   return (
     <main className={styles.knowledgePage}>
       <section className={styles.knowledgeHeader}>
         <div>
-          <h2>Knowledge sources</h2>
-          <p>Browse bucket folders and open source documents.</p>
+          <h2>File explorer</h2>
+          <p>Browse folders and open source documents.</p>
         </div>
         <div className={styles.knowledgeActions}>
           <button
             type="button"
-            className="secondary-button"
+            className={styles.secondaryButton}
             onClick={() => setShowFolderForm(true)}
             disabled={uploading || indexing}
           >
@@ -233,7 +259,7 @@ export function KnowledgeSources() {
           </button>
           <button
             type="button"
-            className="secondary-button"
+            className={styles.secondaryButton}
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading || indexing}
           >
@@ -241,7 +267,7 @@ export function KnowledgeSources() {
           </button>
           <button
             type="button"
-            className="secondary-button"
+            className={styles.secondaryButton}
             onClick={() => folderInputRef.current?.click()}
             disabled={uploading || indexing}
           >
@@ -249,7 +275,7 @@ export function KnowledgeSources() {
           </button>
           <button
             type="button"
-            className="secondary-button"
+            className={styles.secondaryButton}
             onClick={() => void loadDirectory(prefix, true)}
             disabled={uploading || indexing || loading}
           >
@@ -261,11 +287,11 @@ export function KnowledgeSources() {
       <div className={styles.knowledgeToolbar}>
         <nav className={styles.breadcrumbs} aria-label="Folder breadcrumbs">
           <button type="button" onClick={() => void loadDirectory("")}>
-            Knowledge sources
+            Files
           </button>
           {segments.map((segment, index) => (
             <span key={`${segment}-${index}`}>
-              /{" "}
+              <span className={styles.breadcrumbSeparator}>/</span>
               <button
                 type="button"
                 onClick={() =>
@@ -308,14 +334,14 @@ export function KnowledgeSources() {
           />
           <button
             type="submit"
-            className="primary-button"
+            className={styles.primaryButton}
             disabled={!folderName.trim() || uploading}
           >
             Create
           </button>
           <button
             type="button"
-            className="secondary-button"
+            className={styles.secondaryButton}
             onClick={() => setShowFolderForm(false)}
           >
             Cancel
@@ -328,44 +354,93 @@ export function KnowledgeSources() {
 
       {loading ? (
         <div className={styles.emptyState}>Loading folder...</div>
-      ) : (
-        browse && (
-          <>
-            <div className={styles.folderGrid}>
+      ) : browse ? (
+        <div className={styles.tableWrapper}>
+          <table className={styles.fileTable} aria-label="Folder contents">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Size</th>
+                <th>Status</th>
+                <th>Uploaded</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
               {browse.directories.map((directory) => (
-                <button
-                  type="button"
-                  className="folder-card"
-                  key={directory.path}
-                  onClick={() => void loadDirectory(directory.path)}
-                >
-                  <DocsIcon size={22} />
-                  <span>{directory.name}/</span>
-                </button>
+                <tr key={directory.path}>
+                  <td>
+                    <button
+                      type="button"
+                      className={styles.nameButton}
+                      title={directory.path}
+                      onClick={() => void loadDirectory(directory.path)}
+                    >
+                      <DocsIcon size={18} />
+                      <span>{directory.name}/</span>
+                    </button>
+                  </td>
+                  <td>Folder</td>
+                  <td>—</td>
+                  <td>—</td>
+                  <td>—</td>
+                  <td>
+                    <button
+                      type="button"
+                      className={styles.rowAction}
+                      aria-label={`Open folder ${directory.name}`}
+                      onClick={() => void loadDirectory(directory.path)}
+                    >
+                      Open
+                    </button>
+                  </td>
+                </tr>
               ))}
               {browse.files.map((file) => (
-                <button
-                  type="button"
-                  className={styles.fileCard}
-                  key={file.key}
-                  onClick={() => void openDocument(file)}
-                >
-                  <PageIcon size={22} />
-                  <span className={styles.fileCardName}>{file.name}</span>
-                  <span className={styles.fileCardMeta}>
-                    {formatBytes(file.size)} · {file.status}
-                  </span>
-                </button>
+                <tr key={file.key}>
+                  <td>
+                    <button
+                      type="button"
+                      className={styles.nameButton}
+                      title={file.key}
+                      onClick={() => void openDocument(file)}
+                    >
+                      <PageIcon size={18} />
+                      <span>{file.name}</span>
+                    </button>
+                  </td>
+                  <td>{fileType(file.name)}</td>
+                  <td>{formatBytes(file.size)}</td>
+                  <td>
+                    <span className={styles.status} data-status={file.status}>
+                      {file.status}
+                    </span>
+                  </td>
+                  <td>{formatDate(file.uploadedAt)}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className={styles.rowAction}
+                      aria-label={`Preview ${file.name}`}
+                      onClick={() => void openDocument(file)}
+                    >
+                      Preview
+                    </button>
+                  </td>
+                </tr>
               ))}
-            </div>
-            {!browse.directories.length && !browse.files.length && (
-              <div className={styles.emptyState}>
-                This folder is empty. Create a folder or upload files.
-              </div>
-            )}
-          </>
-        )
-      )}
+              {isEmpty && (
+                <tr>
+                  <td colSpan={6} className={styles.emptyCell}>
+                    This folder is empty. Create a folder or upload files.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
 
       <input
         ref={fileInputRef}
@@ -410,7 +485,7 @@ export function KnowledgeSources() {
               </div>
               <button
                 type="button"
-                className="icon-button"
+                className={styles.iconButton}
                 aria-label="Close document"
                 onClick={() => setSelectedFile(null)}
               >
