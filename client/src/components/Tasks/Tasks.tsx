@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import ParameterForm from "./PararemeterForm/ParameterForm";
+import type { ParameterValue } from "./PararemeterForm/types";
 import type {
   AgentTask,
   AgentTaskDetails,
@@ -7,8 +9,6 @@ import type {
   AgentTaskRunResult,
 } from "../../types";
 import styles from "./Tasks.module.css";
-
-type ParameterValue = string | number | boolean;
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -200,10 +200,7 @@ export function Tasks() {
       )}
 
       {selectedTask && (
-        <div
-          className={styles.modalBackdrop}
-          onClick={() => closeRunForm()}
-        >
+        <div className={styles.modalBackdrop} onClick={closeRunForm}>
           <section
             className={styles.modal}
             role="dialog"
@@ -225,63 +222,17 @@ export function Tasks() {
                 Close
               </button>
             </header>
-
-            {formLoading ? (
-              <div className={styles.emptyState}>Loading parameters...</div>
-            ) : formError && parameters.length === 0 ? (
-              <div className={styles.error}>{formError}</div>
-            ) : (
-              <form onSubmit={(event) => void runTask(event)}>
-                <p className={styles.workflowName}>{selectedTask.classname}</p>
-                {parameters.map((parameter) => (
-                  <label className={styles.field} key={parameter.name}>
-                    <span>
-                      {parameter.label}
-                      {parameter.required ? " *" : ""}
-                    </span>
-                    {parameter.type === "boolean" ? (
-                      <input
-                        type="checkbox"
-                        checked={Boolean(values[parameter.name])}
-                        onChange={(event) =>
-                          updateParameter(parameter.name, event.target.checked)
-                        }
-                      />
-                    ) : (
-                      <input
-                        type={parameter.type === "number" ? "number" : "text"}
-                        value={String(values[parameter.name] ?? "")}
-                        required={parameter.required}
-                        onChange={(event) =>
-                          updateParameter(parameter.name, event.target.value)
-                        }
-                      />
-                    )}
-                    {parameter.description && (
-                      <small>{parameter.description}</small>
-                    )}
-                  </label>
-                ))}
-                {formError && <div className={styles.error}>{formError}</div>}
-                <div className={styles.formActions}>
-                  <button
-                    type="submit"
-                    className={styles.primaryButton}
-                    disabled={running || parameters.length === 0}
-                  >
-                    {running ? "Starting..." : "Run workflow"}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.secondaryButton}
-                    onClick={closeRunForm}
-                    disabled={running}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            )}
+            <p className={styles.workflowName}>{selectedTask.classname}</p>
+            <ParameterForm
+              parameters={parameters}
+              values={values}
+              updateParameter={updateParameter}
+              onSubmit={runTask}
+              running={running}
+              formLoading={formLoading}
+              formError={formError}
+              onCancel={closeRunForm}
+            />
           </section>
         </div>
       )}
