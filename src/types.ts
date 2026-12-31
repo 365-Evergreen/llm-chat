@@ -14,6 +14,9 @@ export interface Env {
 
 	/** Binding for R2 bucket (file uploads). */
 	R2: R2Bucket;
+
+	/** Durable Object storage for one conversation per instance. */
+	ChatAgent: DurableObjectNamespace<import("./chat-agent").ChatAgent>;
 }
 
 /** Represents a chat message. */

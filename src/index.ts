@@ -2,15 +2,17 @@
  * LLM Chat Application
  *
  * A chat application using Cloudflare Workers AI with streaming responses (SSE),
- * D1 for chat history persistence, and R2 for file uploads.
+ * D1 for session metadata, Durable Objects for chat history, and R2 for file uploads.
  *
  * @license MIT
  */
 import { Env, ChatMessage } from "./types";
 
+export { ChatAgent } from "./chat-agent";
+
 // Model ID for Workers AI model
 // https://developers.cloudflare.com/workers-ai/models/
-const MODEL_ID = "@cf/meta/llama-3.1-8b-instruct-fp8";
+const MODEL_ID = "@cf/deepseek-ai/deepseek-v4.1-flash-1214";
 
 // Default system prompt
 const SYSTEM_PROMPT =
@@ -23,7 +25,6 @@ export default {
 	async fetch(
 		request: Request,
 		env: Env,
-		ctx: ExecutionContext,
 	): Promise<Response> {
 		const url = new URL(request.url);
 		const path = url.pathname;
@@ -103,23 +104,63 @@ async function handleChatRequest(
 	env: Env,
 ): Promise<Response> {
 	try {
-		const { messages = [] } = (await request.json()) as {
-			messages: ChatMessage[];
+		const body = (await request.json()) as {
+			chatId?: unknown;
+			message?: unknown;
+			messages?: unknown;
 		};
+		const chatId = typeof body.chatId === "string" && body.chatId ? body.chatId : "default";
+		if (!/^[a-zA-Z0-9_-]{1,64}$/.test(chatId)) {
+			return jsonError("Invalid chatId", 400);
+		}
+		const agent = env.ChatAgent.getByName(chatId);
+		let history: ChatMessage[];
 
-		if (!messages.some((msg) => msg.role === "system")) {
-			messages.unshift({ role: "system", content: SYSTEM_PROMPT });
+		if (typeof body.message === "string" && body.message.trim()) {
+			await agent.appendMessage({ role: "user", content: body.message.trim() });
+			history = await agent.getMessages();
+		} else {
+			const messages = parseMessages(body.messages);
+			if (messages.length === 0) {
+				return jsonError("message or messages are required", 400);
+			}
+			await agent.replaceMessages(messages);
+			history = await agent.getMessages();
 		}
 
+		if (!history.some((message) => message.role === "user")) {
+			return jsonError("A user message is required", 400);
+		}
+		await touchSession(chatId, env);
+		const messages: ChatMessage[] = [
+			{ role: "system", content: SYSTEM_PROMPT },
+			...history.map(({ role, content }) => ({ role, content })),
+		];
 		const inputs = {
 			messages,
 			max_tokens: 1024,
 			stream: true,
 		} satisfies AiTextGenerationInput & { stream: true };
 
-		const stream = await env.AI.run<typeof MODEL_ID>(MODEL_ID, inputs);
+		const stream = (await env.AI.run<typeof MODEL_ID>(MODEL_ID, inputs)) as unknown as ReadableStream<Uint8Array>;
+		const decoder = new TextDecoder();
+		let raw = "";
+		const persistentStream = stream.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+			transform(chunk, controller) {
+				raw += decoder.decode(chunk, { stream: true });
+				controller.enqueue(chunk);
+			},
+			async flush() {
+				raw += decoder.decode();
+				const content = extractAssistantText(raw);
+				if (content) {
+					await agent.appendMessage({ role: "assistant", content });
+					await touchSession(chatId, env);
+				}
+			},
+		}));
 
-		return new Response(stream, {
+		return new Response(persistentStream, {
 			headers: {
 				"content-type": "text/event-stream; charset=utf-8",
 				"cache-control": "no-cache",
@@ -171,10 +212,8 @@ async function handleListMessages(
 	env: Env,
 ): Promise<Response> {
 	try {
-		const { results } = await env.D1.prepare(
-			"SELECT id, role, content, created_at FROM messages WHERE session_id = ? ORDER BY created_at ASC",
-		).bind(sessionId).all();
-		return Response.json(results);
+		const messages = await env.ChatAgent.getByName(sessionId).getMessages();
+		return Response.json(messages);
 	} catch (error) {
 		console.error("Error listing messages:", error);
 		return jsonError("Failed to list messages", 500);
@@ -192,20 +231,13 @@ async function handleAddMessage(
 			content: string;
 		};
 
-		if (!role || !content) {
-			return jsonError(" role and content are required", 400);
+		if ((role !== "user" && role !== "assistant") || !content?.trim()) {
+			return jsonError("Valid role and content are required", 400);
 		}
 
-		const result = await env.D1.prepare(
-			"INSERT INTO messages (session_id, role, content) VALUES (?, ?, ?)",
-		).bind(sessionId, role, content).run();
-
-		// Update session timestamp
-		await env.D1.prepare(
-			"UPDATE chat_sessions SET updated_at = ? WHERE id = ?",
-		).bind(new Date().toISOString(), sessionId).run();
-
-		return Response.json({ id: result.meta.last_row_id, role, content }, { status: 201 });
+		const message = await env.ChatAgent.getByName(sessionId).appendMessage({ role, content });
+		await touchSession(sessionId, env);
+		return Response.json(message, { status: 201 });
 	} catch (error) {
 		console.error("Error adding message:", error);
 		return jsonError("Failed to add message", 500);
@@ -217,6 +249,7 @@ async function handleDeleteSession(
 	env: Env,
 ): Promise<Response> {
 	try {
+		await env.ChatAgent.getByName(sessionId).clearMessages();
 		await env.D1.prepare("DELETE FROM messages WHERE session_id = ?")
 			.bind(sessionId)
 			.run();
@@ -310,4 +343,49 @@ async function handleGetFile(key: string, env: Env): Promise<Response> {
 
 function jsonError(message: string, status: number): Response {
 	return Response.json({ error: message }, { status });
+}
+
+function parseMessages(value: unknown): ChatMessage[] {
+	if (!Array.isArray(value)) return [];
+	return value.flatMap((item): ChatMessage[] => {
+		if (!item || typeof item !== "object") return [];
+		const { role, content } = item as Partial<ChatMessage>;
+		if (
+			(role !== "user" && role !== "assistant" && role !== "system") ||
+			typeof content !== "string" ||
+			!content.trim()
+		) {
+			return [];
+		}
+		return [{ role, content }];
+	});
+}
+
+async function touchSession(chatId: string, env: Env): Promise<void> {
+	await env.D1.prepare("UPDATE chat_sessions SET updated_at = ? WHERE id = ?")
+		.bind(new Date().toISOString(), chatId)
+		.run();
+}
+
+function extractAssistantText(raw: string): string {
+	let text = "";
+	for (const event of raw.replace(/\r/g, "").split("\n\n")) {
+		const data = event
+			.split("\n")
+			.filter((line) => line.startsWith("data:"))
+			.map((line) => line.slice(5).trimStart())
+			.join("\n");
+		if (!data || data === "[DONE]") continue;
+		try {
+			const json = JSON.parse(data) as {
+				response?: unknown;
+				choices?: Array<{ delta?: { content?: unknown } }>;
+			};
+			const chunk = json.response ?? json.choices?.[0]?.delta?.content;
+			if (typeof chunk === "string") text += chunk;
+		} catch {
+			// Ignore incomplete or malformed SSE events.
+		}
+	}
+	return text;
 }
