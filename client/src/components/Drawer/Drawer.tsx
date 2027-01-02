@@ -1,3 +1,4 @@
+import styles from "./Drawer.module.css";
 import {
   settings as Settings,
   bookOpen as BookOpen,
@@ -6,12 +7,13 @@ import {
   layout as PanelIcon,
   plus as PlusIcon,
   library as Library,
-  search as SearchIcon
+  search as SearchIcon,
+  pencil as PageEditorIcon
 } from "../../icons";
 import type { ChatSession } from "../../types";
-import styles from "./Drawer.module.css";
+import { NavLink } from "react-router-dom";
 
-export type View = "chat" | "workflow" | "library" | "knowledge" | "search";
+export type View = "chat" | "workflow" | "library" | "knowledge" | "search" | "page-editor";
 
 interface DrawerProps {
   open: boolean;
@@ -44,18 +46,19 @@ function navButton(
   current: View,
   label: string,
   icon: React.ReactNode,
+  to: string,
   onNavigate: (view: View) => void,
 ) {
   return (
-    <button
-      type="button"
+    <NavLink
+      to={to}
+      end
       className={`${styles.navItem}${view === current ? ` ${styles.active}` : ""}`}
-      aria-pressed={view === current}
       onClick={() => onNavigate(view)}
     >
       {icon}
       <span>{label}</span>
-    </button>
+    </NavLink>
   );
 }
 
@@ -102,11 +105,12 @@ export function Drawer({
         </button>
         <nav className={styles.drawerNav} aria-label="Views">
 
-          {navButton("workflow", view, "Workflows", <WorkflowIcon />, onNavigate)}
-          {navButton("library", view, "Library", <Library />, onNavigate)}
-          {navButton("search", view, "Search", <SearchIcon />, onNavigate)}
-          {navButton("knowledge", view, "Knowledge", <BookOpen />, onNavigate)}
-          {navButton("chat", view, "Chats", <ChatIcon />, onNavigate)}
+          {navButton("workflow", view, "Workflows", <WorkflowIcon />, "/workflow", onNavigate)}
+          {navButton("library", view, "Library", <Library />, "/library", onNavigate)}
+          {navButton("page-editor", view, "Page Editor", <PageEditorIcon />, "/page-editor", onNavigate)}
+          {navButton("search", view, "Search", <SearchIcon />, "/search", onNavigate)}
+          {navButton("knowledge", view, "Knowledge", <BookOpen />, "/knowledge", onNavigate)}
+          {navButton("chat", view, "Chats", <ChatIcon />, "/", onNavigate)}
         </nav>
         <div className={styles.drawerSection}>
           <span className={styles.sectionLabel}>Recent</span>

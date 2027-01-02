@@ -1,94 +1,50 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Drawer, TopBar, type View } from "../components";
 import { useChat } from "../hooks/useChat";
-import { MessageList } from "../components";
-import { ChatInput } from "../components";
-import { TopBar } from "../components";
-import { KnowledgeSources } from "../components";
-import { Drawer, type View } from "../components";
-import { SuggestedPrompts } from "../components";
-import { Tasks } from "../components/Tasks";
-import { Library, PageEditor } from "../components";
 import styles from "./AppShell.module.css";
 
-function titleFromChatOutput(content: string): string {
-  const firstLine = content.split(/\r?\n/).find((line) => line.trim())?.trim() ?? "";
-  const title = firstLine.replace(/^#+\s*/, "").replace(/[*_`]/g, "").trim();
-  return (title || "Untitled page").slice(0, 200);
-}
+export type AppShellContext = ReturnType<typeof useChat>;
+
+const pageTitles: Record<View, string> = {
+  chat: "New chat",
+  workflow: "Workflows",
+  library: "Library",
+  search: "Search",
+  knowledge: "File explorer",
+};
 
 function viewFromPath(pathname: string): View {
-  if (pathname === "/knowledge") return "knowledge";
-  if (pathname === "/workflow") return "workflow";
-  if (pathname === "/library") return "library";
+  const path = pathname.replace(/\/+$/, "") || "/";
+  if (path === "/workflow") return "workflow";
+  if (path === "/library") return "library";
+  if (path === "/search") return "search";
+  if (path === "/knowledge") return "knowledge";
   return "chat";
 }
 
-function pathForView(view: View): string {
-  if (view === "knowledge") return "/knowledge";
-  if (view === "workflow") return "/workflow";
-  if (view === "library") return "/library";
-  return "/";
-}
-
 export default function AppShell() {
-  const [page, setPage] = useState<View>(() => viewFromPath(window.location.pathname));
   const [drawerOpen, setDrawerOpen] = useState(true);
-  const [pageDraft, setPageDraft] = useState<{ title: string; content: string } | null>(null);
-  const [libraryRefreshKey, setLibraryRefreshKey] = useState(0);
-  const {
-    messages,
-    sessions,
-    activeChatId,
-    isLoading,
-    isStreaming,
-    error,
-    sendMessage,
-    selectChat,
-    createChat,
-  } = useChat();
-  const activeChat = sessions.find((session) => session.id === activeChatId);
-  const topTitle = page === "chat"
-    ? activeChat?.title ?? "New chat"
-    : page === "knowledge"
-      ? "File explorer"
-      : page === "library"
-        ? "Library"
-        : "Tasks";
-
-  useEffect(() => {
-    const handlePopState = () => setPage(viewFromPath(window.location.pathname));
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const chat = useChat();
+  const view = viewFromPath(location.pathname);
+  const activeChat = chat.sessions.find((session) => session.id === chat.activeChatId);
+  const topTitle = view === "chat" ? activeChat?.title ?? "New chat" : pageTitles[view];
 
   const closeOnMobile = () => {
     if (window.innerWidth <= 700) setDrawerOpen(false);
   };
-  const showView = (view: View) => {
-    setPage(view);
-    window.history.pushState({}, "", pathForView(view));
-  };
+
   const openChat = (id: string) => {
-    showView("chat");
-    void selectChat(id);
+    void chat.selectChat(id);
+    navigate("/");
     closeOnMobile();
   };
+
   const newChat = () => {
-    showView("chat");
-    void createChat();
-    closeOnMobile();
-  };
-  const navigate = (view: View) => {
-    showView(view);
-    closeOnMobile();
-  };
-  const createPageFromChat = (content: string) => {
-    setPageDraft({ title: titleFromChatOutput(content), content });
-  };
-  const pageSaved = () => {
-    setPageDraft(null);
-    setLibraryRefreshKey((current) => current + 1);
-    showView("library");
+    chat.createChat();
+    navigate("/");
     closeOnMobile();
   };
 
@@ -96,55 +52,32 @@ export default function AppShell() {
     <div className={styles.shell}>
       <Drawer
         open={drawerOpen}
-        view={page}
-        chats={sessions}
-        activeChat={activeChatId}
-        loading={isLoading}
+        view={view}
+        chats={chat.sessions}
+        activeChat={chat.activeChatId}
+        loading={chat.isLoading}
         onToggle={() => setDrawerOpen(false)}
         onNewChat={newChat}
         onOpenChat={openChat}
-        onNavigate={navigate}
+        onNavigate={closeOnMobile}
       />
       {drawerOpen && (
-        <button type="button" className={styles.drawerBackdrop} aria-label="Close navigation" onClick={() => setDrawerOpen(false)} />
+        <button
+          type="button"
+          className={styles.drawerBackdrop}
+          aria-label="Close navigation"
+          onClick={() => setDrawerOpen(false)}
+        />
       )}
       <div className={styles.main}>
         <TopBar
           title={topTitle}
           drawerOpen={drawerOpen}
-          error={error ?? undefined}
+          error={chat.error ?? undefined}
           onOpenDrawer={() => setDrawerOpen(true)}
         />
-        {page === "chat" ? (
-          <main className={styles.chatContainer}>
-            {isLoading && activeChatId && <div className={styles.loadingBanner}>Loading chat history...</div>}
-            {messages.length > 0 ? (
-              <MessageList messages={messages} onCreatePage={createPageFromChat} />
-            ) : (
-              <SuggestedPrompts onPick={sendMessage} disabled={isLoading || isStreaming} />
-            )}
-            <ChatInput
-              onSend={sendMessage}
-              disabled={isLoading || isStreaming}
-              chatLabel={activeChatId ?? "new"}
-            />
-          </main>
-        ) : page === "knowledge" ? (
-          <KnowledgeSources />
-        ) : page === "library" ? (
-          <Library refreshKey={libraryRefreshKey} />
-        ) : (
-          <Tasks />
-        )}
+        <Outlet context={chat} />
       </div>
-      {pageDraft && (
-        <PageEditor
-          title={pageDraft.title}
-          content={pageDraft.content}
-          onClose={() => setPageDraft(null)}
-          onSaved={pageSaved}
-        />
-      )}
     </div>
   );
 }
