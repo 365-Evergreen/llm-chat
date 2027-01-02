@@ -1,5 +1,5 @@
 
-import {settings as Settings, brain as BrainIcon, chat as ChatIcon, files as DocsIcon, layout as PanelIcon, plus as PlusIcon, library as Library } from "../../icons";
+import {settings as Settings, bookOpen as BookOpen,  chat as ChatIcon, files as DocsIcon, layout as PanelIcon, plus as PlusIcon, library as Library } from "../../icons";
 import type { ChatSession } from "../../types";
 import styles from "./Drawer.module.css";
 
@@ -66,7 +66,7 @@ export function Drawer({
 					
 					{navButton("tasks", view, "Tasks", <DocsIcon />, onNavigate)}
 					{navButton("library", view, "Library", <Library />, onNavigate)}
-					{navButton("knowledge", view, "Knowledge", <BrainIcon />, onNavigate)}
+					{navButton("knowledge", view, "Knowledge", <BookOpen />, onNavigate)}
 					{navButton("chat", view, "Chats", <ChatIcon />, onNavigate)}
 				</nav>
 				<div className={styles.drawerSection}>

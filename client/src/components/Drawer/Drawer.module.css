@@ -75,7 +75,7 @@
 .drawerNav {
 	display: flex;
 	flex-direction: column;
-	gap: 5px;
+	gap: 15px;
 	padding: 3px;
 	border-radius: 9999px;
 	background: #efeff1;
