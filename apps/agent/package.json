@@ -1,0 +1,34 @@
+{
+  "name": "@e365agent/worker",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "build": "wrangler deploy --dry-run",
+    "deploy": "pnpm --filter @e365agent/front-door build && wrangler deploy",
+    "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",
+    "check": "pnpm typecheck",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cloudflare/ai-chat": "catalog:",
+    "@cloudflare/think": "catalog:",
+    "agents": "catalog:",
+    "ai": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@ai-sdk/react": "catalog:",
+    "@cloudflare/codemode": "catalog:",
+    "@cloudflare/computer": "catalog:",
+    "@cloudflare/vitest-pool-workers": "catalog:",
+    "@cloudflare/workers-types": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/runner": "catalog:",
+    "@vitest/snapshot": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "wrangler": "catalog:"
+  }
+}
