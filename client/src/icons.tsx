@@ -1,9 +1,10 @@
-import {BookOpen, Plus, Check, Speech, Brain, FileText, Library, Search, Settings, Layout, Trash2, Send, StopCircle, Shield, File, Copy, X, ArrowLeft, ExternalLink, Code} from "lucide-react";
+import {BookOpen, Plus, Workflow, Check, Speech, Brain, FileText, Library, Search, Settings, Layout, Trash2, Send, StopCircle, Shield, File, Copy, X, ArrowLeft, ExternalLink, Code} from "lucide-react";
 
 
 
 export const bookOpen = BookOpen;
 export const plus = Plus;
+export const workflow = Workflow;
 export const check = Check;
 export const chat = Speech;
 export const files = FileText;

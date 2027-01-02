@@ -18,14 +18,14 @@ function titleFromChatOutput(content: string): string {
 
 function viewFromPath(pathname: string): View {
   if (pathname === "/knowledge") return "knowledge";
-  if (pathname === "/tasks") return "tasks";
+  if (pathname === "/workflow") return "workflow";
   if (pathname === "/library") return "library";
   return "chat";
 }
 
 function pathForView(view: View): string {
   if (view === "knowledge") return "/knowledge";
-  if (view === "tasks") return "/tasks";
+  if (view === "workflow") return "/workflow";
   if (view === "library") return "/library";
   return "/";
 }
