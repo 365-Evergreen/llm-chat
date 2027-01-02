@@ -77,8 +77,6 @@
 	flex-direction: column;
 	gap: 15px;
 	padding: 3px;
-	border-radius: 9999px;
-	background: #efeff1;
 }
 
 .navItem{
