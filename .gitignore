@@ -199,4 +199,8 @@ dist
 !.dev.vars.example
 
 ### Vite build output ###
+# The Worker serves its generated assets from apps/agent/public.
 public/
+# The editor's public directory contains source assets, not build output.
+!apps/tiptap/page-editor/public/
+!apps/tiptap/page-editor/public/**
