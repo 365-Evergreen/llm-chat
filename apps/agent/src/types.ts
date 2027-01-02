@@ -120,9 +120,10 @@ export interface PageRecord {
 	id: string;
 	r2_key: string;
 	title: string;
-	creator_email: string;
-	created_at: string;
-	updated_at: string;
+	creator_email: string | null;
+	user_id?: string | null;
+	created_at: string | number;
+	updated_at: string | number;
 }
 
 /** Public metadata for a page owned by the current creator. */

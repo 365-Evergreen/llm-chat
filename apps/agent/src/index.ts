@@ -28,7 +28,7 @@ import {
 } from "./sources";
 import {
 	createPage,
-	creatorEmailFromRequest,
+	pageIdentityFromRequest,
 	getPage,
 	getPageRecordByKey,
 	listPages,
@@ -306,7 +306,7 @@ async function handleListPages(request: Request, env: Env): Promise<Response> {
 
 async function handleCreatePage(request: Request, env: Env): Promise<Response> {
 	try {
-		const body = (await request.json().catch(() => null)) as { title?: unknown; content?: unknown } | null;
+		const body = (await request.json().catch(() => null)) as { title?: unknown; content?: unknown; format?: unknown } | null;
 		if (!body) throw new PageError("Invalid JSON body");
 		return Response.json(await createPage(env, request, body), {
 			status: 201,
@@ -492,8 +492,8 @@ async function handleGetFile(request: Request, key: string, env: Env): Promise<R
 	try {
 		const notebookPage = isNotebookKey(key);
 		if (notebookPage) {
-			const creatorEmail = creatorEmailFromRequest(request);
-			await getPageRecordByKey(env, creatorEmail, key);
+			const identity = pageIdentityFromRequest(request);
+			await getPageRecordByKey(env, identity, key);
 		}
 		const obj = await env.R2.get(key);
 		if (!obj) return jsonError("File not found", 404);
